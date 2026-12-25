@@ -1,10 +1,12 @@
 package org.baylist.telegram;
 
+import feign.FeignException;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.baylist.dto.telegram.ChatValue;
 import org.baylist.dto.telegram.State;
+import org.baylist.exception.TodoistApiException;
 import org.baylist.service.MenuService;
 import org.baylist.service.UserService;
 import org.baylist.telegram.handler.config.CommandChecker;
@@ -63,7 +65,12 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		commandChecker.checkCommandInput(chatValue);
 		State state = chatValue.getState();
 
-		stateHandlers.get(state).handle(chatValue);
+		try {
+			stateHandlers.get(state).handle(chatValue);
+		} catch (TodoistApiException | FeignException e) {
+			log.error("Todoist не выполнил запрос", e);
+			replyTodoistError(chatValue);
+		}
 
 		userService.saveUserInDb(chatValue.getUser());
 
@@ -87,6 +94,16 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 	public void afterRegistration(BotSession botSession) {
 		log.info("Registered bot running state is: {}", botSession.isRunning());
 		commandChecker.setCommandList(telegramClient);
+	}
+
+	private void replyTodoistError(ChatValue chatValue) {
+		// начатый ответ мог остаться от прерванной обработки
+		chatValue.setEditMessage(null);
+		chatValue.setForwardMessage(null);
+		chatValue.setReplyText("""
+				Todoist не выполнил запрос, поэтому задачи могли добавиться не все
+				
+				попробуй отправить список ещё раз чуть позже: то, что уже добавилось, не задвоится""");
 	}
 
 	private void sendMessageToTelegram(ChatValue chatValue) {

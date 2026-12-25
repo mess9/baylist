@@ -21,12 +21,13 @@ public class TaskRequest {
     String sectionId;
     @JsonProperty("parent_id")
     String parentId;
-	int order;
+	// Integer, а не int: незаданное поле не должно уходить в Todoist нулём (priority допустим только 1..4)
+	Integer order;
 	String content;
 	String description;
 
 	List<String> labels;
-	int priority;
+	Integer priority;
 
 	String due_datetime;
 
