@@ -60,7 +60,8 @@ public class TodoistService {
 	public void deleteTask(String token, TaskResponse task) {
 		try {
 			todoistApi.deleteTask(token, task.getId());
-		} catch (Exception ignored) {
+		} catch (Exception e) {
+			log.warn("не удалось удалить задачу {} в Todoist: {}", task.getId(), e.getMessage());
 		}
 	}
 
@@ -195,13 +196,14 @@ public class TodoistService {
 	//private
 	private void moveTasksToSection(String token, List<String> addedVariants, Section c, List<TaskResponse> tasksWithoutSection) {
 		tasksWithoutSection.stream().filter(t -> addedVariants.contains(t.getContent())).forEach(t -> {
-			deleteTask(token, t);
+			// сначала создаём, потом удаляем: если Todoist откажет, старая задача останется на месте
 			sendOneTasksToTodoist(token,
 					TaskRequest.builder()
 							.content(t.getContent())
 							.projectId(t.getProjectId())
 							.sectionId(c.getId())
 							.build());
+			deleteTask(token, t);
 		});
 	}
 
