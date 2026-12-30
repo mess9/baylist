@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import static org.baylist.dto.Constants.BUYLIST_PROJECT;
 import static org.baylist.dto.Constants.UNKNOWN_CATEGORY;
@@ -172,7 +171,7 @@ public class TodoistService {
 		List<TaskResponse> tasksWithoutSection = buylistProject.getTasksWithoutSection();
 		Section section = buylistProject.getSections().stream()
 				.map(SectionDto::getSection)
-				.filter(s -> s.getName().equals(category.name()))
+				.filter(s -> s.getName().equalsIgnoreCase(category.name()))
 				.findAny().orElseGet(() -> createSection(token, Section.builder()
 						.name(category.name())
 						.projectId(buylistProject.getProject().getId())
@@ -195,16 +194,18 @@ public class TodoistService {
 
 	//private
 	private void moveTasksToSection(String token, List<String> addedVariants, Section c, List<TaskResponse> tasksWithoutSection) {
-		tasksWithoutSection.stream().filter(t -> addedVariants.contains(t.getContent())).forEach(t -> {
-			// сначала создаём, потом удаляем: если Todoist откажет, старая задача останется на месте
-			sendOneTasksToTodoist(token,
-					TaskRequest.builder()
-							.content(t.getContent())
-							.projectId(t.getProjectId())
-							.sectionId(c.getId())
-							.build());
-			deleteTask(token, t);
-		});
+		tasksWithoutSection.stream()
+				.filter(t -> addedVariants.stream().anyMatch(v -> v.equalsIgnoreCase(t.getContent())))
+				.forEach(t -> {
+					// сначала создаём, потом удаляем: если Todoist откажет, старая задача останется на месте
+					sendOneTasksToTodoist(token,
+							TaskRequest.builder()
+									.content(t.getContent())
+									.projectId(t.getProjectId())
+									.sectionId(c.getId())
+									.build());
+					deleteTask(token, t);
+				});
 	}
 
 	private Set<String> sendTasksWithoutCategory(Map<String, Set<String>> inputTasks,
@@ -213,9 +214,7 @@ public class TodoistService {
 	                                             String token) {
 		Set<String> unknownSectionInputTask = inputTasks.get(UNKNOWN_CATEGORY);
 		if (unknownSectionInputTask != null && !unknownSectionInputTask.isEmpty()) {
-			tasks.stream()
-					.map(TaskResponse::getContent)
-					.forEach(unknownSectionInputTask::remove);
+			removeExistingTasks(unknownSectionInputTask, tasks);
 			sendTasks(unknownSectionInputTask, projectId, token);
 			return unknownSectionInputTask;
 		} else {
@@ -223,25 +222,28 @@ public class TodoistService {
 		}
 	}
 
+	private static void removeExistingTasks(Set<String> inputTasks, List<TaskResponse> existTasks) {
+		inputTasks.removeIf(input -> existTasks.stream()
+				.anyMatch(t -> input.equalsIgnoreCase(t.getContent())));
+	}
+
 	private Set<String> sendTasksWithExistCategory(Map<String, Set<String>> inputTasks,
 	                                               List<SectionDto> sections,
 	                                               String projectId,
 	                                               String token) {
 		Set<String> submittedTasks = new HashSet<>();
-		sections.forEach(s -> {
-			String sectionName = s.getSection().getName();
-			Section section = s.getSection();
-			Set<String> inputTaskSet = inputTasks.get(sectionName);
+		inputTasks.forEach((category, inputTaskSet) -> {
+			// задачи без категории уже отправлены в sendTasksWithoutCategory
+			if (category.equals(UNKNOWN_CATEGORY)) return;
 
-			if (inputTaskSet != null && !inputTaskSet.isEmpty()) {
-				if (!s.getTasks().isEmpty()) {
-					inputTaskSet.removeAll(s.getTasks().stream()
-							.map(TaskResponse::getContent)
-							.collect(Collectors.toSet()));
-				}
-				sendTasks(inputTaskSet, section, projectId, token);
-				submittedTasks.addAll(inputTaskSet);
-			}
+			List<SectionDto> matched = sections.stream()
+					.filter(s -> s.getSection().getName().equalsIgnoreCase(category))
+					.toList();
+			if (matched.isEmpty()) return;
+
+			matched.forEach(s -> removeExistingTasks(inputTaskSet, s.getTasks()));
+			sendTasks(inputTaskSet, matched.getFirst().getSection(), projectId, token);
+			submittedTasks.addAll(inputTaskSet);
 		});
 		return submittedTasks;
 	}
@@ -304,7 +306,7 @@ public class TodoistService {
 	private List<String> getNotExistSections(Map<String, Set<String>> inputTasks, List<SectionDto> sections) {
 		return inputTasks.keySet().stream()
 				.filter(is -> !is.equals(UNKNOWN_CATEGORY))
-				.filter(is -> sections.stream().noneMatch(s -> s.getSection().getName().equals(is)))
+				.filter(is -> sections.stream().noneMatch(s -> s.getSection().getName().equalsIgnoreCase(is)))
 				.toList();
 	}
 

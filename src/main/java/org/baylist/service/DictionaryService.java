@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import static org.baylist.dto.Constants.CATEGORIES;
@@ -82,11 +83,13 @@ public class DictionaryService {
 		if (dict != null) {
 			cleaned.forEach(word -> {
 				String category = findCategoryInDictionary(word, dict);
-				buyList.computeIfAbsent(category, v -> new HashSet<>()).add(word);
+				buyList.computeIfAbsent(category, v -> caseInsensitiveSet()).add(word);
 			});
 		} else {
 			if (!cleaned.isEmpty()) {
-				buyList.put(UNKNOWN_CATEGORY, new HashSet<>(cleaned));
+				Set<String> words = caseInsensitiveSet();
+				words.addAll(cleaned);
+				buyList.put(UNKNOWN_CATEGORY, words);
 			}
 		}
 
@@ -158,9 +161,10 @@ public class DictionaryService {
 	}
 
 	@Transactional
-	public boolean addCategory(String categoryName, Long userId) {
-		if (!validateCategory(categoryName)) return false;
+	public boolean addCategory(String inputName, Long userId) {
+		if (!validateCategory(inputName)) return false;
 
+		String categoryName = normalize(inputName);
 		var categoriesByUserId = getCategoriesByUserIdNoCache(userId);
 		boolean exists = categoriesByUserId.stream().anyMatch(c -> c.name().equalsIgnoreCase(categoryName));
 		if (exists) return false;
@@ -182,13 +186,22 @@ public class DictionaryService {
 		cacheEvict(categories);
 	}
 
+	/**
+	 * @return false, если у пользователя уже есть другая категория с таким названием
+	 */
 	@Transactional
-	public void renameCategory(Category category, String newCategoryName) {
+	public boolean renameCategory(Category category, String inputName) {
+		String newCategoryName = normalize(inputName);
+		boolean exists = getCategoriesByUserIdNoCache(category.userId()).stream()
+				.anyMatch(c -> !c.id().equals(category.id()) && c.name().equalsIgnoreCase(newCategoryName));
+		if (exists) return false;
+
 		Category updated = new Category(category.id(), newCategoryName, category.userId());
 		categoryRepository.save(updated);
 		historyService.changeDict(updated.userId(), Action.RENAME_CATEGORY,
 				category.name() + " -> " + newCategoryName);
 		cacheEvict(List.of(updated));
+		return true;
 	}
 
 	/* ======================= ВАРИАНТЫ ======================= */
@@ -200,7 +213,7 @@ public class DictionaryService {
 	@Transactional
 	public List<String> addVariantsToCategory(List<String> variants, Category targetCategory) {
 		List<String> input = variants.stream()
-				.map(String::trim)
+				.map(DictionaryService::normalize)
 				.filter(s -> !s.isBlank())
 				.distinct()
 				.toList();
@@ -209,10 +222,11 @@ public class DictionaryService {
 		long categoryId = targetCategory.id();
 
 		// исключаем дубли по всем категориям пользователя
-		Set<String> existingAll = new HashSet<>(variantRepository.findAllVariantsByUserId(userId)
-				.stream().toList());
+		Set<String> existingAll = variantRepository.findAllVariantsByUserId(userId).stream()
+				.map(DictionaryService::normalize)
+				.collect(Collectors.toSet());
 		List<String> toInsert = input.stream()
-				.filter(v -> !existingAll.contains(v.toLowerCase()))
+				.filter(v -> !existingAll.contains(v))
 				.toList();
 
 		if (toInsert.isEmpty()) return List.of();
@@ -235,15 +249,14 @@ public class DictionaryService {
 
 		long categoryId = category.id();
 		Set<String> toDelete = variants.stream()
-				.map(String::trim)
+				.map(DictionaryService::normalize)
 				.filter(s -> !s.isBlank())
 				.collect(Collectors.toSet());
 
 		// какие реально существуют
-		Set<String> existing = variantRepository.findAllByCategoryId(categoryId)
-				.stream().map(Variant::name).collect(Collectors.toSet());
-		List<String> present = toDelete.stream()
-				.filter(existing::contains)
+		List<String> present = variantRepository.findAllByCategoryId(categoryId).stream()
+				.map(Variant::name)
+				.filter(name -> toDelete.contains(normalize(name)))
 				.toList();
 
 		if (present.isEmpty()) return List.of();
@@ -334,6 +347,16 @@ public class DictionaryService {
 	}
 
 	/* ======================= Утилиты ======================= */
+
+	// словарь хранится в нижнем регистре
+	private static String normalize(String name) {
+		return name.trim().toLowerCase();
+	}
+
+	// "Молоко" и "молоко" - одна задача, остаётся первое написание
+	private static Set<String> caseInsensitiveSet() {
+		return new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+	}
 
 	private boolean validateCategory(String category) {
 		return category != null && !category.isBlank() && category.length() >= 2;

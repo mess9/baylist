@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 4-lowercase-dictionary
+      author: fil
+      comment: >-
+        словарь приводим к нижнему регистру и схлопываем дубли в пределах пользователя, остаётся самая старая запись.
+        translate нужен, потому что lower() не трогает кириллицу, если база создана с локалью C
+      changes:
+        - sql: |
+            UPDATE categories SET name = lower(translate(name, 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁ', 'абвгдежзийклмнопрстуфхцчшщъыьэюяё'));
+
+            UPDATE variants v SET category_id = k.keep_id
+            FROM (SELECT id, MIN(id) OVER (PARTITION BY user_id, name) AS keep_id FROM categories) k
+            WHERE v.category_id = k.id AND k.id <> k.keep_id;
+
+            DELETE FROM categories c USING categories k
+            WHERE k.user_id = c.user_id AND k.name = c.name AND k.id < c.id;
+
+            UPDATE variants SET name = lower(translate(name, 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁ', 'абвгдежзийклмнопрстуфхцчшщъыьэюяё'));
+
+            DELETE FROM variants WHERE id IN (
+              SELECT id FROM (
+                SELECT v.id, ROW_NUMBER() OVER (PARTITION BY c.user_id, v.name ORDER BY v.id) AS rn
+                FROM variants v JOIN categories c ON c.id = v.category_id
+              ) d WHERE rn > 1
+            );

@@ -44,11 +44,13 @@ public class DictRenameCategoryHandler implements DialogHandler {
 			if (category != null) {
 				String newCategoryName = chatValue.getInputText();
 				if (validate(newCategoryName)) {
-					dictionaryService.renameCategory(category, newCategoryName);
+					boolean renamed = dictionaryService.renameCategory(category, newCategoryName);
 					chatValue.setState(State.DICT_SETTING);
 					selectedCategory.remove(userId);
 					menuService.dictionaryMainMenu(chatValue, false);
-					chatValue.setReplyText("категория переименована");
+					chatValue.setReplyText(renamed
+							? "категория переименована"
+							: "категория с таким названием уже существует");
 				} else {
 					chatValue.setEditText("название категории не может быть пустым");
 					chatValue.setEditReplyParseModeHtml();
