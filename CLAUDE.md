@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 BayList is a Spring Boot Telegram bot (https://t.me/buylistFABot) that takes a shopping or to-do list typed in Telegram, sorts each line into a category using the user's own dictionary, and creates the tasks in the user's Todoist project `buylist`. Users can also send tasks to friends who have Todoist set up.
 
-Stack: Java 21, Spring Boot 3.4.0, telegrambots 7.10 (long polling), Spring Data JDBC (not JPA; entities are records), PostgreSQL + Liquibase, OpenFeign (Todoist), Spring Security + JWT, Spring Cache. There is also a SolidJS/Vite frontend in `frontend/`.
+Stack: Java 25, Spring Boot 4.2 (Jackson 3, `tools.jackson.*`), telegrambots 10.4 (long polling), Spring Data JDBC (not JPA; entities are records), PostgreSQL + Liquibase, OpenFeign (Todoist), Spring Security + JWT, Spring Cache. There is also a SolidJS/Vite frontend in `frontend/`.
 
 `readme.md` is out of date: it still describes Oracle, JPA and OpenAI. Trust the code and this file over it.
 
@@ -29,7 +29,8 @@ Environment variables: `TOKEN_TG` (required at startup, because `Bot` builds its
 
 - **There is no local or test database profile.** `application.yml` points the datasource at the remote PostgreSQL server (`152.70.174.74:5432/buylist`), and `src/test/resources/application.yaml` does not override it. Running the app or the tests uses that shared database and calls the real Todoist API.
 - Tests are `@SpringBootTest` integration tests built on `BaseTest`. They get a Todoist token by loading the developer's user (`FIL_USER_ID`) from the database (`@FilToken` → `DefaultToken`). Projects, sections and tasks created through `TodoistFeignClient` are recorded by the AspectJ aspect `CatchCreatedEntity` (`src/test/resources/META-INF/aop.xml`) and deleted in `ClearTestData` after all tests.
-- Surefire adds `-javaagent` flags pointing at the mockito-core 5.14.2 and aspectjweaver jars in the local Maven repository, so those jars must already be in `~/.m2`.
+- Surefire adds `-javaagent` flags for mockito-core and aspectjweaver; their paths are resolved by `maven-dependency-plugin:properties`, so versions are not hard-coded.
+- If javac crashes with `"this.hashes" is null`, it is hiding an ordinary compile error. Run `javac` directly to see it.
 - JUnit runs test classes and methods in parallel (`junit-platform.properties`), so tests must not depend on shared mutable state.
 
 ## Architecture

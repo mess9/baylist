@@ -1,7 +1,7 @@
 package org.baylist.tests.unit;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.baylist.dto.todoist.api.TaskRequest;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +17,7 @@ class TaskRequestJsonTest {
 	void unsetPriorityAndOrderAreNotSent() {
 		JsonNode json = mapper.valueToTree(TaskRequest.builder().content("хлеб").projectId("p").build());
 
-		assertThat(json.fieldNames()).toIterable().containsExactlyInAnyOrder("content", "project_id");
+		assertThat(json.propertyNames()).containsExactlyInAnyOrder("content", "project_id");
 	}
 
 	@Test

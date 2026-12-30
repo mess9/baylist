@@ -1,12 +1,13 @@
 package org.baylist.util.convert;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.type.CollectionType;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.MapperBuilder;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.type.CollectionType;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -15,14 +16,17 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT;
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY;
-import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL;
 
 @UtilityClass
 @Slf4j
 @SuppressWarnings("unused")
 public class ToJson {
+
+    // мапперы потокобезопасны и дорогие в создании, поэтому по одному на приложение.
+    // дефолты Jackson 2: в Jackson 3 null в примитивном поле ответа Todoist стал бы ошибкой
+    private static final JsonMapper JSON = mapperSetting(JsonMapper.builderWithJackson2Defaults()).build();
+    private static final YAMLMapper YAML = mapperSetting(YAMLMapper.builder().configureForJackson2()).build();
 
     public static String toJson(Object object) {
         String json = "";
@@ -31,7 +35,7 @@ public class ToJson {
             ObjectMapper mapper = getObjectMapper();
 
             json = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(object);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.info("Failed to convert to JSON\n", e);
         }
 
@@ -39,10 +43,8 @@ public class ToJson {
     }
 
     @NotNull
-    public static ObjectMapper getObjectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        mapperSetting(mapper);
-        return mapper;
+    public static JsonMapper getObjectMapper() {
+        return JSON;
     }
 
     public static <T> T fromYaml(String string, Class<T> valueType) {
@@ -51,11 +53,8 @@ public class ToJson {
             throw new IllegalArgumentException("YAML cannot be null or empty");
         }
         try {
-            ObjectMapper mapper = new ObjectMapper(new YAMLFactory());
-            mapperSetting(mapper);
-
-            t = mapper.readValue(string, valueType);
-        } catch (JsonProcessingException e) {
+            t = YAML.readValue(string, valueType);
+        } catch (JacksonException e) {
             log.info("Failed to convert from YAML\n{}", string, e);
         }
         return t;
@@ -70,7 +69,7 @@ public class ToJson {
             ObjectMapper mapper = getObjectMapper();
 
             t = mapper.readValue(string, valueType);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.info("Failed to convert from JSON\n{}", string, e);
         }
         return t;
@@ -82,11 +81,11 @@ public class ToJson {
             throw new IllegalArgumentException("JSON array cannot be null or empty");
         }
         try {
-            ObjectMapper mapper = new ObjectMapper();
+            ObjectMapper mapper = getObjectMapper();
 
             CollectionType listType = mapper.getTypeFactory().constructCollectionType(List.class, valueType);
             list = mapper.readValue(string, listType);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             String failMessage = "Failed to convert from JSON\n" + string;
             log.info(failMessage, e);
         }
@@ -103,7 +102,7 @@ public class ToJson {
 
 			list = mapper.readValue(string, new TypeReference<>() {
 			});
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			String failMessage = "Failed to convert from JSON\n" + string;
 			log.info(failMessage, e);
 		}
@@ -111,27 +110,16 @@ public class ToJson {
 	}
 
 
-    private static void mapperSetting(ObjectMapper mapper) {
-        mapper.setSerializationInclusion(NON_NULL);
-        mapper.setSerializationInclusion(NON_DEFAULT);
-        mapper.setSerializationInclusion(NON_EMPTY);
+    private static <B extends MapperBuilder<?, B>> B mapperSetting(B builder) {
+        SimpleModule dateTimeModule = new SimpleModule()
+                .addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer())
+                .addSerializer(LocalDateTime.class, new LocalDateTimeSerializer())
+                .addDeserializer(OffsetDateTime.class, new OffsetDateTimeDeserializer())
+                .addSerializer(OffsetDateTime.class, new OffsetDateTimeSerializer());
 
-        mapper.registerModule(new JavaTimeModule());
-
-        SimpleModule localDateTimeDeserializer = new SimpleModule();
-        SimpleModule localDateTimeSerializer = new SimpleModule();
-        SimpleModule offsetDateTimeDeserializer = new SimpleModule();
-        SimpleModule offsetDateTimeSerializer = new SimpleModule();
-
-        localDateTimeDeserializer.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer());
-        localDateTimeSerializer.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer());
-        offsetDateTimeDeserializer.addDeserializer(OffsetDateTime.class, new OffsetDateTimeDeserializer());
-        offsetDateTimeSerializer.addSerializer(OffsetDateTime.class, new OffsetDateTimeSerializer());
-
-        mapper.registerModule(localDateTimeDeserializer);
-        mapper.registerModule(localDateTimeSerializer);
-        mapper.registerModule(offsetDateTimeDeserializer);
-        mapper.registerModule(offsetDateTimeSerializer);
+        return builder
+                .changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(NON_EMPTY))
+                .addModule(dateTimeModule);
     }
 
 }

@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.4.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -19,16 +19,12 @@
 
 
     <properties>
-        <java.version>21</java.version>
-        <telegram.api.version>7.10.0</telegram.api.version>
-        <jackson.version>2.18.1</jackson.version>
-        <aspectj.version>1.9.22.1</aspectj.version>
-        <allure.version>2.28.0</allure.version>
-        <allure-maven.version>2.12.0</allure-maven.version>
-        <postgres-socket-factory.version>1.21.0</postgres-socket-factory.version>
-        <spring-oracle-wallet.version>24.3.0</spring-oracle-wallet.version>
-        <spring-feign.version>4.2.0</spring-feign.version>
-        <jjwt.version>0.12.6</jjwt.version>
+        <java.version>25</java.version>
+        <telegram.api.version>10.4.0</telegram.api.version>
+        <allure.version>3.2.0</allure.version>
+        <allure-maven.version>3.2.1</allure-maven.version>
+        <spring-feign.version>5.1.1</spring-feign.version>
+        <jjwt.version>0.13.0</jjwt.version>
     </properties>
 
     <dependencies>
@@ -39,7 +35,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -48,8 +44,8 @@
 
         <!--DB-->
         <dependency>
-            <groupId>org.liquibase</groupId>
-            <artifactId>liquibase-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-liquibase</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -67,20 +63,15 @@
             <optional>true</optional>
         </dependency>
         <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-            <version>${jackson.version}</version>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
+            <artifactId>spring-boot-starter-aspectj</artifactId>
         </dependency>
         <dependency>
             <groupId>org.aspectj</groupId>
             <artifactId>aspectjweaver</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <groupId>tools.jackson.dataformat</groupId>
             <artifactId>jackson-dataformat-yaml</artifactId>
         </dependency>
         <dependency>
@@ -121,7 +112,7 @@
         <!--allure-->
         <dependency>
             <groupId>io.qameta.allure</groupId>
-            <artifactId>allure-junit5</artifactId>
+            <artifactId>allure-jupiter</artifactId>
             <version>${allure.version}</version>
             <scope>test</scope>
         </dependency>
@@ -196,8 +187,8 @@
                     </systemPropertyVariables>
                     <argLine>
                         -Xms128M -Xmx256M -Dfile.encoding=UTF-8
-                        -javaagent:"${settings.localRepository}/org/mockito/mockito-core/5.14.2/mockito-core-5.14.2.jar"
-                        -javaagent:"${settings.localRepository}/org/aspectj/aspectjweaver/${aspectj.version}/aspectjweaver-${aspectj.version}.jar"
+                        -javaagent:"@{org.mockito:mockito-core:jar}"
+                        -javaagent:"@{org.aspectj:aspectjweaver:jar}"
                     </argLine>
                     <properties>
                         <property>
@@ -212,7 +203,6 @@
                 <artifactId>allure-maven</artifactId>
                 <version>${allure-maven.version}</version>
                 <configuration>
-                    <reportVersion>${allure.version}</reportVersion>
                     <resultsDirectory>${basedir}/target/allure-results</resultsDirectory>
                     <reportDirectory>${basedir}/target/allure-report</reportDirectory>
                 </configuration>
@@ -220,6 +210,15 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- с JDK 23 процессоры из classpath сами не запускаются -->
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
                 <executions>
                     <execution>
                         <id>default-compile</id>

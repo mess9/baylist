@@ -1,6 +1,6 @@
 package org.baylist.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.RequiredArgsConstructor;
 import org.baylist.util.log.ControllerLog;
 import org.springframework.cache.annotation.EnableCaching;
@@ -24,7 +24,7 @@ public class AppConfig implements WebMvcConfigurer {
 
 
     @Bean
-    public ObjectMapper objectMapper() {
+    public JsonMapper jsonMapper() {
         return getObjectMapper();
     }
 

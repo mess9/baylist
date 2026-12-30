@@ -25,12 +25,17 @@ public class MenuService {
 
 	public void defaultMenu(ChatValue chatValue) {
 		if (chatValue.getMessage() != null && chatValue.getMessage().getReplyMarkup() == null && !chatValue.getState().equals(State.START)) {
-			ReplyKeyboardMarkup markup = new ReplyKeyboardMarkup(
-					List.of(new KeyboardRow(List.of(
+			ReplyKeyboardMarkup markup = ReplyKeyboardMarkup.builder()
+					.keyboard(List.of(new KeyboardRow(List.of(
 							KeyboardButton.builder().text(Commands.DEFAULT_BOTTOM_KEYBOARD.getCommand()).build(),
 							KeyboardButton.builder().text(Commands.MENU_BOTTOM_KEYBOARD.getCommand()).build()
-					))), true, false, true, " =^..^= кнопотьки =^..^= ", true
-			);
+					))))
+					.resizeKeyboard(true)
+					.oneTimeKeyboard(false)
+					.selective(true)
+					.inputFieldPlaceholder(" =^..^= кнопотьки =^..^= ")
+					.isPersistent(true)
+					.build();
 			chatValue.setReplyKeyboard(markup);
 		}
 	}

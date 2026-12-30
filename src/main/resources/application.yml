@@ -13,6 +13,7 @@ spring:
   liquibase:
     change-log: classpath:/db/changelog/db.changelog-master.xml
     enabled: true
+    analytics-enabled: false # Liquibase 5 по умолчанию шлёт телеметрию на свой сервер
   datasource:
     url: jdbc:postgresql://152.70.174.74:5432/buylist
     username: buylist
