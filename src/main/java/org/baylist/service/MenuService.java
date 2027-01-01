@@ -160,6 +160,10 @@ public class MenuService {
 						.callbackData(Callbacks.VIEW.getCallbackData())
 						.build()),
 				new InlineKeyboardRow(InlineKeyboardButton.builder()
+						.text("\uD83D\uDED2 в магазин" + invisibleSpace.repeat(10))
+						.callbackData(Callbacks.SHOP.getCallbackData())
+						.build()),
+				new InlineKeyboardRow(InlineKeyboardButton.builder()
 						.text("\uD83D\uDCDA настройка словарика" + invisibleSpace.repeat(3))
 						.callbackData(Callbacks.DICT_SETTINGS.getCallbackData())
 						.build()),

@@ -19,6 +19,7 @@ import org.baylist.service.suggestion.CategoryClassifier;
 import org.baylist.service.suggestion.SuggestionService;
 import org.baylist.telegram.Bot;
 import org.baylist.telegram.handler.DefaultHandler;
+import org.baylist.telegram.handler.ShopHandler;
 import org.baylist.telegram.handler.SuggestionHandler;
 import org.baylist.telegram.handler.config.CommandChecker;
 import org.baylist.telegram.handler.dictionary.DictMenuHandler;
@@ -252,7 +253,7 @@ class SuggestionTest {
 			return null;
 		}).when(userService).checkUser(any());
 		return new Bot(userService, mock(CommandChecker.class), mock(MenuService.class),
-				Map.of(State.DEFAULT, defaultHandler), handler, telegram);
+				Map.of(State.DEFAULT, defaultHandler), handler, mock(ShopHandler.class), telegram);
 	}
 
 	private SendMessage suggest() throws Exception {
@@ -294,6 +295,7 @@ class SuggestionTest {
 
 	private static ChatValue callback(String data, User user) {
 		CallbackQuery query = new CallbackQuery();
+		query.setId("1");
 		query.setData(data);
 		query.setFrom(telegramUser());
 		query.setMessage(message("").getMessage());

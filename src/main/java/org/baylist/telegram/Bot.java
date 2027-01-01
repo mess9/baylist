@@ -9,6 +9,7 @@ import org.baylist.dto.telegram.State;
 import org.baylist.exception.TodoistApiException;
 import org.baylist.service.MenuService;
 import org.baylist.service.UserService;
+import org.baylist.telegram.handler.ShopHandler;
 import org.baylist.telegram.handler.SuggestionHandler;
 import org.baylist.telegram.handler.config.CommandChecker;
 import org.baylist.telegram.handler.config.DialogHandler;
@@ -18,6 +19,7 @@ import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsume
 import org.telegram.telegrambots.longpolling.starter.AfterBotRegistration;
 import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
@@ -40,6 +42,7 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 	CommandChecker commandChecker;
 	Map<State, DialogHandler> stateHandlers;
 	SuggestionHandler suggestionHandler;
+	ShopHandler shopHandler;
 
 
 	public Bot(UserService userService,
@@ -47,9 +50,11 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 	           MenuService menuService,
 	           Map<State, DialogHandler> stateHandlers,
 	           SuggestionHandler suggestionHandler,
+	           ShopHandler shopHandler,
 	           TelegramClient telegramClient) {
 		this.telegramClient = telegramClient;
 		this.suggestionHandler = suggestionHandler;
+		this.shopHandler = shopHandler;
 		this.userService = userService;
 		this.commandChecker = commandChecker;
 		this.stateHandlers = stateHandlers;
@@ -67,9 +72,7 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		ChatValue chatValue = new ChatValue(update);
 		userService.checkUser(chatValue);
 		commandChecker.checkCommandInput(chatValue);
-		DialogHandler handler = SuggestionHandler.isSuggestion(chatValue)
-				? suggestionHandler
-				: stateHandlers.get(chatValue.getState());
+		DialogHandler handler = chooseHandler(chatValue);
 
 		try {
 			handler.handle(chatValue);
@@ -78,6 +81,7 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 			replyTodoistError(chatValue);
 		}
 
+		answerCallback(chatValue);
 		userService.saveUserInDb(chatValue.getUser());
 
 		menuService.defaultMenu(chatValue);
@@ -105,6 +109,26 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		commandChecker.setCommandList(telegramClient);
 	}
 
+	private DialogHandler chooseHandler(ChatValue chatValue) {
+		if (SuggestionHandler.isSuggestion(chatValue)) return suggestionHandler;
+		if (ShopHandler.isShop(chatValue)) return shopHandler;
+		return stateHandlers.get(chatValue.getState());
+	}
+
+	// без этого ответа Telegram ещё долго показывает на нажатой кнопке загрузку
+	private void answerCallback(ChatValue chatValue) {
+		if (!chatValue.isCallback()) return;
+		try {
+			telegramClient.execute(AnswerCallbackQuery.builder()
+					.callbackQueryId(chatValue.getUpdate().getCallbackQuery().getId())
+					.text(chatValue.getCallbackAnswer())
+					.showAlert(chatValue.getCallbackAnswer() != null)
+					.build());
+		} catch (TelegramApiException e) {
+			log.warn("не удалось ответить на нажатие кнопки: {}", e.getMessage());
+		}
+	}
+
 	private void replyTodoistError(ChatValue chatValue) {
 		// начатый ответ мог остаться от прерванной обработки
 		chatValue.setEditMessage(null);
@@ -120,7 +144,7 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		try {
 			if (chatValue.getEditMessage() != null) {
 				telegramClient.execute(outputLog(chatValue.getEditMessage()));
-			} else {
+			} else if (!chatValue.isCallback() || !chatValue.getMessage().getText().isEmpty()) { // на кнопку можно ответить и без сообщения
 				telegramClient.execute(outputLog(chatValue.getMessage()));
 				if (chatValue.getForwardMessage() != null) {
 					telegramClient.execute(chatValue.getForwardMessage());

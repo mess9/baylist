@@ -102,6 +102,7 @@ public class CommonResponseService {
 	public void view(ChatValue chatValue, User recipient, boolean isMenu) {
 		if (isMenu) {
 			InlineKeyboardMarkup markup = new InlineKeyboardMarkup(List.of(
+					new InlineKeyboardRow(ShopService.openButton(recipient.userId())),
 					new InlineKeyboardRow(InlineKeyboardButton.builder()
 							.text("назад")
 							.callbackData(Callbacks.MAIN_MENU.getCallbackData())
@@ -113,6 +114,8 @@ public class CommonResponseService {
 		} else {
 			chatValue.setReplyText(todoist.getBuylistProject(recipient));
 			chatValue.setReplyParseModeHtml();
+			chatValue.setReplyKeyboard(new InlineKeyboardMarkup(List.of(
+					new InlineKeyboardRow(ShopService.openButton(recipient.userId())))));
 			chatValue.setState(State.DEFAULT);
 		}
 	}

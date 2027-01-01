@@ -23,6 +23,7 @@ public class CommandChecker {
 				case Commands.START -> chatValue.setState(State.START);
 				case Commands.CLEAR -> chatValue.setState(State.CLEAR);
 				case Commands.VIEW -> chatValue.setState(State.VIEW);
+				case Commands.SHOP -> chatValue.setState(State.DEFAULT); // сам список покажет ShopHandler
 				case Commands.REPORT -> chatValue.setState(State.FEEDBACK_REQUEST);
 				case Commands.DICTIONARY -> chatValue.setState(State.DICT_SETTING);
 				case Commands.DEFAULT, DEFAULT_BOTTOM_KEYBOARD -> chatValue.setState(State.DEFAULT);
@@ -41,6 +42,7 @@ public class CommandChecker {
 			telegramClient.execute(new SetMyCommands(List.of(
 					new BotCommand(Commands.MENU.getCommand(), Commands.MENU.getDescription()),
 					new BotCommand(Commands.VIEW.getCommand(), Commands.VIEW.getDescription()),
+					new BotCommand(Commands.SHOP.getCommand(), Commands.SHOP.getDescription()),
 					new BotCommand(Commands.CLEAR.getCommand(), Commands.CLEAR.getDescription()),
 					new BotCommand(Commands.DICTIONARY.getCommand(), Commands.DICTIONARY.getDescription()),
 					new BotCommand(Commands.DEFAULT.getCommand(), Commands.DEFAULT.getDescription()),

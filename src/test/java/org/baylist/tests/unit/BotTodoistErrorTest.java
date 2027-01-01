@@ -6,6 +6,7 @@ import org.baylist.exception.TodoistApiException;
 import org.baylist.service.MenuService;
 import org.baylist.service.UserService;
 import org.baylist.telegram.Bot;
+import org.baylist.telegram.handler.ShopHandler;
 import org.baylist.telegram.handler.SuggestionHandler;
 import org.baylist.telegram.handler.config.CommandChecker;
 import org.baylist.telegram.handler.config.DialogHandler;
@@ -43,7 +44,7 @@ class BotTodoistErrorTest {
 
 		TelegramClient telegram = mock(TelegramClient.class);
 		Bot bot = new Bot(userService, mock(CommandChecker.class), mock(MenuService.class),
-				Map.of(State.DEFAULT, failing), mock(SuggestionHandler.class), telegram);
+				Map.of(State.DEFAULT, failing), mock(SuggestionHandler.class), mock(ShopHandler.class), telegram);
 
 		bot.consume(update());
 

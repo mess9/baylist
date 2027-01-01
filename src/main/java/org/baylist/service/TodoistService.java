@@ -98,7 +98,7 @@ public class TodoistService {
 
 		if (buyListProjectDb.isPresent()) {
 			List<String> submittedTasks = submitToTodoist(chatValue.getUser(), recipient, buyListProjectDb, inputTasks);
-			resultMessage(submittedTasks, chatValue);
+			resultMessage(submittedTasks, chatValue, recipient);
 			return inputTasks.getOrDefault(UNKNOWN_CATEGORY, Set.of()); // уже без тех, что были в Todoist
 		} else {
 			chatValue.setReplyText("проект buylist в todoist не существует,\n" +
@@ -187,9 +187,10 @@ public class TodoistService {
 
 	public ProjectDto getBuylistProjectDto(User recipient) {
 		syncBuyListData(recipient);
-		Optional<ProjectDto> projectByName = todoistStateMap.get(recipient.userId())
-				.getProjectByName(BUYLIST_PROJECT);
-		return projectByName.orElseGet(ProjectDto::new);
+		// если проекта ещё ни разу не было, то и состояния нет
+		return Optional.ofNullable(todoistStateMap.get(recipient.userId()))
+				.flatMap(TodoistState::getBuyListProject)
+				.orElseGet(ProjectDto::new);
 	}
 
 
@@ -289,13 +290,14 @@ public class TodoistService {
 						.build()));
 	}
 
-	private void resultMessage(List<String> submittedTasks, ChatValue chatValue) {
+	private void resultMessage(List<String> submittedTasks, ChatValue chatValue, User recipient) {
 		InlineKeyboardMarkup keyboard = InlineKeyboardMarkup.builder()
 				.keyboard(List.of(new InlineKeyboardRow(List.of(
 						InlineKeyboardButton.builder()
 								.text("показать полный список")
 								.callbackData(Callbacks.VIEW.getCallbackData())
-								.build()))))
+								.build())),
+						new InlineKeyboardRow(ShopService.openButton(recipient.userId()))))
 				.build();
 		StringBuilder sb = new StringBuilder();
 		if (!submittedTasks.isEmpty()) {

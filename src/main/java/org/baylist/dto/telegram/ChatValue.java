@@ -28,6 +28,7 @@ public class ChatValue {
 	private User user;
 	private State state;
 
+	private String callbackAnswer; // всплывающее сообщение в ответ на нажатие кнопки
 	private Runnable afterReply; // что сделать, когда ответ уже отправлен
 
 

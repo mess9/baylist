@@ -42,6 +42,7 @@ public enum Callbacks {
 	DICT_REMOVE_VARIANT("dictRemoveVariant"),
 	DICT_SUGGESTIONS("dictSuggestions"),
 	SUGGESTION("suggest:"),
+	SHOP("shop:"),
 	CATEGORY_CHOICE("category:"),
 	REMOVE_CATEGORY("removeCategory"),
 

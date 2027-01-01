@@ -41,7 +41,7 @@ For each Telegram update, `Bot.consume` runs these steps in order:
 1. Wraps the update in `ChatValue`, which carries the request and the reply (`message`, `editMessage`, `forwardMessage`) through the whole pipeline.
 2. Calls `UserService.checkUser`, which loads or creates the `User` and their `Dialog`. New users start in `State.START`.
 3. Calls `CommandChecker.checkCommandInput`, which maps slash and keyboard commands (the `Commands` enum) to a `State`. Callbacks skip this step.
-4. Calls `stateHandlers.get(state).handle(chatValue)`, then saves the user, attaches the default menu, and sends the reply.
+4. Calls `stateHandlers.get(state).handle(chatValue)`, then answers the callback query (`ChatValue.callbackAnswer` is an optional alert), saves the user, attaches the default menu, and sends the reply. A callback may leave the reply empty; then nothing is sent.
 
 ### State machine
 
@@ -65,6 +65,13 @@ For each Telegram update, `Bot.consume` runs these steps in order:
 3. `CategoryClassifier` asks the model with a strict JSON schema. Keep the field order `id`, `task`, `category`: with the category first, or without the repeated task text, the model shifts answers between tasks. Answers whose id and text disagree are dropped.
 4. `SuggestionDialog` is one message edited category by category. Dialogs live in memory only (lost on restart, expire after a day). Their buttons (`suggest:<id>:<step>:<action>`) are routed by `Bot` to `SuggestionHandler` in any `State`; the step number guards against double taps.
 5. "Yes" calls `DictionaryService.learnVariants`, which updates the recipient's dictionary and moves the tasks in Todoist in one transaction.
+
+### Shopping list with checkmarks (`ShopHandler`, `ShopService`)
+
+1. `/shop` or a "🛒 в магазин" button sends one message where every task is a button. A tap calls `closeTask` or `reopenTask` in Todoist and edits the message.
+2. Buttons are `shop:<ownerId>:<action>[:<taskId>]`, routed by `Bot` to `ShopHandler` in any `State` (also the text `/shop`; `CommandChecker` only sets `DEFAULT`). Access is rechecked on each tap through `checkRecipients`, so friends can also tick off tasks.
+3. The list state lives in the keyboard itself (button text and action), so it survives a restart. `ShopHandler.shownLists` keeps the latest keyboard because on fast taps Telegram sends one without the previous marks.
+4. A tap must not resync the project; only opening and "обновить" do. Keep `MAX_BUTTONS` under Telegram's limit of 100 buttons, and callback data under 64 bytes.
 
 ### Other notes
 
