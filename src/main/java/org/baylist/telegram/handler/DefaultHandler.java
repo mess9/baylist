@@ -10,12 +10,14 @@ import org.baylist.service.CommonResponseService;
 import org.baylist.service.MenuService;
 import org.baylist.service.TodoistService;
 import org.baylist.service.UserService;
+import org.baylist.service.suggestion.SuggestionService;
 import org.baylist.telegram.handler.config.DialogHandler;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
@@ -27,6 +29,7 @@ public class DefaultHandler implements DialogHandler {
 	MenuService menuService;
 	CommonResponseService responseService;
 	UserService userService;
+	SuggestionService suggestionService;
 	Map<Long, String> inputTasksState = new ConcurrentHashMap<>();
 
 	// state DEFAULT
@@ -37,7 +40,7 @@ public class DefaultHandler implements DialogHandler {
 			if (callbackData.startsWith(Callbacks.SEND_TASK_TO.getCallbackData())) {
 				long recipientId = Long.parseLong(callbackData.substring(Callbacks.SEND_TASK_TO.getCallbackData().length()));
 				Long userId = chatValue.getUserId();
-				todoist.sendTasksToTodoist(chatValue, userService.getUserFromDb(recipientId), inputTasksState.get(userId));
+				sendTasks(chatValue, userService.getUserFromDb(recipientId), inputTasksState.get(userId));
 			} else if (callbackData.startsWith(Callbacks.VIEW_TASK_TO.getCallbackData())) {
 				long userId = Long.parseLong(callbackData.substring(Callbacks.VIEW_TASK_TO.getCallbackData().length()));
 				responseService.view(chatValue, userService.getUserFromDb(userId), false);
@@ -77,7 +80,7 @@ public class DefaultHandler implements DialogHandler {
 						держи главное меню. мб чем-то поможет. там справка есть.
 						""");
 			} else if (recipients.size() == 1) {
-				todoist.sendTasksToTodoist(chatValue, recipients.getFirst(), input);
+				sendTasks(chatValue, recipients.getFirst(), input);
 			} else {
 				inputTasksState.put(chatValue.getUserId(), input);
 				chatValue.setReplyText("выберите кому отправить задачки");
@@ -86,6 +89,14 @@ public class DefaultHandler implements DialogHandler {
 		} else {
 			menuService.mainMenu(chatValue, false);
 			chatValue.setReplyText("входящее сообщение не похоже было на список задачек, поэтому вот, держи главное меню");
+		}
+	}
+
+	private void sendTasks(ChatValue chatValue, User recipient, String input) {
+		Set<String> unsorted = todoist.sendTasksToTodoist(chatValue, recipient, input);
+		User sender = chatValue.getUser();
+		if (!unsorted.isEmpty() && suggestionService.isAllowed(sender, recipient)) {
+			chatValue.setAfterReply(() -> suggestionService.suggest(chatValue.getChatId(), sender, recipient, unsorted));
 		}
 	}
 

@@ -254,7 +254,7 @@ public class UserService {
 		String ln = chatValue.getUpdate().getMessage().getFrom().getLastName();
 
 		OffsetDateTime now = OffsetDateTime.now();
-		User newUser = new User(userId, fn, ln, null, now, now);
+		User newUser = new User(userId, fn, ln, null, now, now, false);
 		insertUser(newUser);
 
 		// создаём диалог (user_id UNIQUE): chatId = текущий чат
@@ -305,7 +305,8 @@ public class UserService {
 				contact.getLastName(),
 				null,
 				OffsetDateTime.now(),
-				OffsetDateTime.now()
+				OffsetDateTime.now(),
+				false
 		);
 		insertUser(newUser);
 		Dialog dialog = new Dialog(null, contact.getUserId(), contact.getUserId(), State.START);
@@ -318,16 +319,10 @@ public class UserService {
 	@CacheEvict(value = "user", key = "#chatValue.getUser().userId")
 	@Transactional
 	public void saveToken(ChatValue chatValue, String token) {
-		User u = getUserFromDb(chatValue.getUserId());
-		User updated = new User(
-				u.userId(),
-				u.firstName(),
-				u.lastName(),
-				token,
-				u.registered(),
-				u.lastSeen()
-		);
+		User updated = getUserFromDb(chatValue.getUserId()).withTodoistToken(token);
 		userRepository.save(updated);
+		// Bot после обработки сохраняет пользователя из chatValue и без этого затёр бы токен старым
+		chatValue.setUser(updated);
 		chatValue.setState(State.START);
 	}
 

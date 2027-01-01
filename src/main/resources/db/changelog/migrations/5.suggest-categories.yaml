@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 5-add-suggest-categories
+      author: fil
+      comment: согласие на подсказки категорий от нейронки, по умолчанию выключено
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: suggest_categories
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints: { nullable: false }

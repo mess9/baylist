@@ -9,10 +9,10 @@ import org.baylist.dto.telegram.State;
 import org.baylist.exception.TodoistApiException;
 import org.baylist.service.MenuService;
 import org.baylist.service.UserService;
+import org.baylist.telegram.handler.SuggestionHandler;
 import org.baylist.telegram.handler.config.CommandChecker;
 import org.baylist.telegram.handler.config.DialogHandler;
 import org.springframework.stereotype.Component;
-import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
 import org.telegram.telegrambots.longpolling.BotSession;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 import org.telegram.telegrambots.longpolling.starter.AfterBotRegistration;
@@ -39,13 +39,17 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 	TelegramClient telegramClient;
 	CommandChecker commandChecker;
 	Map<State, DialogHandler> stateHandlers;
+	SuggestionHandler suggestionHandler;
 
 
 	public Bot(UserService userService,
 	           CommandChecker commandChecker,
 	           MenuService menuService,
-	           Map<State, DialogHandler> stateHandlers) {
-		telegramClient = new OkHttpTelegramClient(getBotToken());
+	           Map<State, DialogHandler> stateHandlers,
+	           SuggestionHandler suggestionHandler,
+	           TelegramClient telegramClient) {
+		this.telegramClient = telegramClient;
+		this.suggestionHandler = suggestionHandler;
 		this.userService = userService;
 		this.commandChecker = commandChecker;
 		this.stateHandlers = stateHandlers;
@@ -63,10 +67,12 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		ChatValue chatValue = new ChatValue(update);
 		userService.checkUser(chatValue);
 		commandChecker.checkCommandInput(chatValue);
-		State state = chatValue.getState();
+		DialogHandler handler = SuggestionHandler.isSuggestion(chatValue)
+				? suggestionHandler
+				: stateHandlers.get(chatValue.getState());
 
 		try {
-			stateHandlers.get(state).handle(chatValue);
+			handler.handle(chatValue);
 		} catch (TodoistApiException | FeignException e) {
 			log.error("Todoist не выполнил запрос", e);
 			replyTodoistError(chatValue);
@@ -76,6 +82,9 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 
 		menuService.defaultMenu(chatValue);
 		sendMessageToTelegram(chatValue);
+		if (chatValue.getAfterReply() != null) {
+			chatValue.getAfterReply().run();
+		}
 	}
 
 

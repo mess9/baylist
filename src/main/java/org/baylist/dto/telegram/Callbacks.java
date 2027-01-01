@@ -40,6 +40,8 @@ public enum Callbacks {
 	DICT_REMOVE_CATEGORY("dictRemoveCategory"),
 	DICT_RENAME_CATEGORY("dictRenameCategory"),
 	DICT_REMOVE_VARIANT("dictRemoveVariant"),
+	DICT_SUGGESTIONS("dictSuggestions"),
+	SUGGESTION("suggest:"),
 	CATEGORY_CHOICE("category:"),
 	REMOVE_CATEGORY("removeCategory"),
 

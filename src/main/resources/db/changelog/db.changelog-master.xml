@@ -9,6 +9,7 @@
     <include file="migrations/2.fix-sync-sequences.yaml" relativeToChangelogFile="true"/>
     <include file="migrations/3.reset-removed-states.yaml" relativeToChangelogFile="true"/>
     <include file="migrations/4.lowercase-dictionary.yaml" relativeToChangelogFile="true"/>
+    <include file="migrations/5.suggest-categories.yaml" relativeToChangelogFile="true"/>
 
 
 </databaseChangeLog>

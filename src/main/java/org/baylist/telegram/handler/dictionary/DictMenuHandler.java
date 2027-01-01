@@ -2,6 +2,7 @@ package org.baylist.telegram.handler.dictionary;
 
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.baylist.db.entity.User;
 import org.baylist.dto.telegram.Callbacks;
 import org.baylist.dto.telegram.ChatValue;
 import org.baylist.dto.telegram.State;
@@ -35,6 +36,7 @@ public class DictMenuHandler implements DialogHandler {
 				case DICT_REMOVE_CATEGORY -> removeCategory(chatValue);
 				case DICT_RENAME_CATEGORY -> renameCategory(chatValue);
 				case DICT_REMOVE_VARIANT -> removeVariants(chatValue);
+				case DICT_SUGGESTIONS -> switchSuggestions(chatValue);
 				case DICT_HELP -> responseService.dictHelp(chatValue);
 				case DICT_SETTINGS -> menuService.dictionaryMainMenu(chatValue, true);
 				default -> chatValue.setState(State.ERROR);
@@ -76,6 +78,21 @@ public class DictMenuHandler implements DialogHandler {
 	private void renameCategory(ChatValue chatValue) {
 		chatValue.setEditText("какую категорию переименовать?");
 		tgButtonService.setCategoriesChoiceKeyboard(chatValue, State.DICT_RENAME_CATEGORY, true);
+	}
+
+	private void switchSuggestions(ChatValue chatValue) {
+		User user = chatValue.getUser();
+		boolean enabled = !user.suggestCategories();
+		chatValue.setUser(user.withSuggestCategories(enabled)); // в базу сохранит Bot
+		menuService.dictionaryMainMenu(chatValue, true);
+		chatValue.getEditMessage().setText(enabled ? """
+				🤖 подсказки категорий включены
+				
+				если задачи нет в словарике, нейронка предложит для неё категорию, а ты решишь, добавлять или нет
+				
+				для этого такие задачи и примеры слов из словарика отправляются стороннему сервису. \
+				когда задачи отправляет друг, подсказки работают, если они включены у вас обоих""" : """
+				🤖 подсказки категорий выключены, нейронке больше ничего не отправляется""");
 	}
 
 	private void removeVariants(ChatValue chatValue) {

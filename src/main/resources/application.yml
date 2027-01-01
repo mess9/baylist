@@ -19,6 +19,29 @@ spring:
     username: buylist
     password: ${POSTGRES_DB_PASSWORD}
 
+  ai:
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api/v1}
+      api-key: ${OPENAI_TOKEN:} # без ключа бот работает, но не подсказывает категории
+      timeout: 30s
+      max-retries: 1
+      chat:
+        model: ${OPENAI_MODEL:openai/gpt-6-luna}
+        reasoning-effort: low
+        max-completion-tokens: 4000
+        extra-body:
+          "[provider]": # настройки OpenRouter
+            "[require_parameters]": true
+            "[data_collection]": deny # только провайдеры, которые не хранят запросы
+    model: # из моделей нужен только чат
+      embedding: none
+      image: none
+      moderation: none
+      decision: none
+      audio:
+        speech: none
+        transcription: none
+
   cloud:
     openfeign:
       client:

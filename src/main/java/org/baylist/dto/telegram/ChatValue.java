@@ -28,6 +28,8 @@ public class ChatValue {
 	private User user;
 	private State state;
 
+	private Runnable afterReply; // что сделать, когда ответ уже отправлен
+
 
 	public ChatValue(Update update) {
         this.update = update;

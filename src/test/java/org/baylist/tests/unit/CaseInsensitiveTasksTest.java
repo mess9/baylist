@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 // без Spring и базы: регистр не важен ни в списке задач, ни в словаре
 class CaseInsensitiveTasksTest {
 
-	private static final User USER = new User(1L, "test", null, "test", null, null);
+	private static final User USER = new User(1L, "test", null, "test", null, null, false);
 	private static final Category FOOD = new Category(1L, "еда", 1L);
 
 	private final ApplicationContext context = mock(ApplicationContext.class);

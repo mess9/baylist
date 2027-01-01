@@ -87,7 +87,10 @@ public class TodoistService {
 		}
 	}
 
-	public void sendTasksToTodoist(ChatValue chatValue, User recipient, String input) {
+	/**
+	 * @return добавленные задачи, для которых в словарике получателя нет категории
+	 */
+	public Set<String> sendTasksToTodoist(ChatValue chatValue, User recipient, String input) {
 		syncBuyListData(recipient);
 		List<String> tasksInput = dictionaryService.splitInputTasks(input);
 		Map<String, Set<String>> inputTasks = dictionaryService.parseInputWithDict(tasksInput, recipient.userId());
@@ -96,9 +99,11 @@ public class TodoistService {
 		if (buyListProjectDb.isPresent()) {
 			List<String> submittedTasks = submitToTodoist(chatValue.getUser(), recipient, buyListProjectDb, inputTasks);
 			resultMessage(submittedTasks, chatValue);
+			return inputTasks.getOrDefault(UNKNOWN_CATEGORY, Set.of()); // уже без тех, что были в Todoist
 		} else {
 			chatValue.setReplyText("проект buylist в todoist не существует,\n" +
 					"прошу проследовать в режим первоначальной настройки /start");
+			return Set.of();
 		}
 	}
 

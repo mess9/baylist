@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 class MoveTasksToSectionTest {
 
 	private static final String TOKEN = "Bearer test";
-	private static final User USER = new User(1L, "test", null, "test", null, null);
+	private static final User USER = new User(1L, "test", null, "test", null, null, false);
 
 	private final TodoistFeignClient api = api();
 	private final TodoistService service = new TodoistService(api, mock(DictionaryService.class),

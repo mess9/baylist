@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 BayList is a Spring Boot Telegram bot (https://t.me/buylistFABot) that takes a shopping or to-do list typed in Telegram, sorts each line into a category using the user's own dictionary, and creates the tasks in the user's Todoist project `buylist`. Users can also send tasks to friends who have Todoist set up.
 
-Stack: Java 25, Spring Boot 4.2 (Jackson 3, `tools.jackson.*`), telegrambots 10.4 (long polling), Spring Data JDBC (not JPA; entities are records), PostgreSQL + Liquibase, OpenFeign (Todoist), Spring Security + JWT, Spring Cache. There is also a SolidJS/Vite frontend in `frontend/`.
+Stack: Java 25, Spring Boot 4.2 (Jackson 3, `tools.jackson.*`), telegrambots 10.4 (long polling), Spring Data JDBC (not JPA; entities are records), PostgreSQL + Liquibase, OpenFeign (Todoist), Spring AI 2.1 (category suggestions, via OpenRouter), Spring Security + JWT, Spring Cache. There is also a SolidJS/Vite frontend in `frontend/`.
 
 `readme.md` is out of date: it still describes Oracle, JPA and OpenAI. Trust the code and this file over it.
 
@@ -23,7 +23,7 @@ mvn allure:serve                      # Allure report from target/allure-results
 
 Frontend (`frontend/`): `npm run dev`, `npm run build`, `npm run storybook`.
 
-Environment variables: `TOKEN_TG` (required at startup, because `Bot` builds its Telegram client in the constructor), `POSTGRES_DB_PASSWORD`, and optionally `JWT_SECRET` (base64, at least 256 bits; without it JWTs are signed with a random key, so they die on restart) and `JWT_EXPIRATION`.
+Environment variables: `TOKEN_TG` (required at startup, because the `TelegramClient` bean in `TelegramConfig` is built from it), `POSTGRES_DB_PASSWORD`, and optionally `JWT_SECRET` (base64, at least 256 bits; without it JWTs are signed with a random key, so they die on restart) and `JWT_EXPIRATION`. Category suggestions need `OPENAI_TOKEN` (an OpenRouter key; without it the bot runs but suggests nothing); `OPENAI_BASE_URL` and `OPENAI_MODEL` override the defaults in `application.yml`. `.env-local` (gitignored) keeps these values for local use; the app does not read it by itself.
 
 ## Things to know before running anything
 
@@ -57,6 +57,14 @@ For each Telegram update, `Bot.consume` runs these steps in order:
 2. `DictionaryService.splitInputTasks` splits the input on newlines. `parseInputWithDict` then assigns each line to a category by **exact, case-insensitive match** against the variants in that category. Lines that match nothing go to `UNKNOWN_CATEGORY` (`"other"`).
 3. Categories map to Todoist sections. Missing sections are created, and tasks already in the project are not added again. Section and task names are compared ignoring case, and a task keeps the spelling the user typed. Dictionary categories and variants are stored in lower case (`DictionaryService.normalize`).
 4. When a dictionary variant is added later, `changeCategoryForExistTasks` moves existing tasks into the matching section.
+
+### Category suggestions (`service/suggestion`)
+
+1. `sendTasksToTodoist` returns the newly added tasks that have no category. `DefaultHandler` puts the call to `SuggestionService.suggest` into `ChatValue.afterReply`, which `Bot` runs after the reply is sent. `suggest` is `@Async`, and a model failure is only logged.
+2. Suggestions are off by default (`users.suggest_categories`, toggled in the dictionary menu). Both the sender and the recipient must have them on, because the recipient's dictionary words go to the model too.
+3. `CategoryClassifier` asks the model with a strict JSON schema. Keep the field order `id`, `task`, `category`: with the category first, or without the repeated task text, the model shifts answers between tasks. Answers whose id and text disagree are dropped.
+4. `SuggestionDialog` is one message edited category by category. Dialogs live in memory only (lost on restart, expire after a day). Their buttons (`suggest:<id>:<step>:<action>`) are routed by `Bot` to `SuggestionHandler` in any `State`; the step number guards against double taps.
+5. "Yes" calls `DictionaryService.learnVariants`, which updates the recipient's dictionary and moves the tasks in Todoist in one transaction.
 
 ### Other notes
 

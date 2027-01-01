@@ -3,6 +3,7 @@ package org.baylist.service;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.baylist.db.entity.Category;
+import org.baylist.db.entity.User;
 import org.baylist.db.entity.Variant;
 import org.baylist.db.repo.CategoryRepository;
 import org.baylist.db.repo.VariantRepository;
@@ -241,6 +242,20 @@ public class DictionaryService {
 	}
 
 	/**
+	 * Добавляет варианты в словарик владельца и переносит его задачи без раздела в раздел категории.
+	 * Если Todoist откажет, словарик не изменится.
+	 */
+	@Transactional
+	public List<String> learnVariants(User owner, Category category, List<String> variants) {
+		List<String> added = addVariantsToCategory(variants, category);
+		if (!added.isEmpty()) {
+			todoistService.changeCategoryForExistTasks(owner.bearerToken(), category, owner, added);
+			cacheEvict(List.of(category));
+		}
+		return added;
+	}
+
+	/**
 	 * Удаление вариантов по именам. Возвращает реально удалённые названия.
 	 */
 	@Transactional
@@ -401,15 +416,12 @@ public class DictionaryService {
 		if (validateVariants(input)) {
 			String[] split = input.split("\n");
 			List<String> variants = Arrays.stream(split).map(String::trim).distinct().toList();
-			List<String> addedVariants = addVariantsToCategory(variants, category);
-			todoistService.changeCategoryForExistTasks(chatValue.getToken(), category, chatValue.getUser(), addedVariants);
+			List<String> addedVariants = learnVariants(chatValue.getUser(), category, variants);
 
 			menuService.dictionaryMainMenu(chatValue, false);
 			postAddedMessage(chatValue, category, variants.size(), addedVariants.size());
 			chatValue.setState(State.DICT_SETTING);
 			chatValue.setReplyParseModeHtml();
-
-			cacheEvict(List.of(category));
 		} else {
 			menuService.dictionaryMainMenu(chatValue, false);
 			chatValue.setReplyText("варианты не были добавлены. т.к. я не разобрал что добавлять\n" +
