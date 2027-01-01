@@ -66,7 +66,17 @@ jobs:
           key: ${{ secrets.REMOTE_SSH_KEY }}
           port: 22
           script: |
+            set -e
             sudo systemctl restart buylist.service
-            sudo systemctl status buylist-bot.service
-            exit 0
+            # бот может упасть уже после запуска сервиса, поэтому ждём, пока он поднимется целиком
+            for i in $(seq 1 40); do
+              if curl -fs -m 5 http://localhost:8080/actuator/health/liveness; then
+                echo " бот запустился"
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "бот не запустился"
+            sudo systemctl status buylist.service --no-pager || true
+            exit 1
             
