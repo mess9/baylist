@@ -77,7 +77,10 @@ public class ShopHandler implements DialogHandler {
 		}
 
 		String[] parts = data.split(":");
-		if (parts[1].equals(ShopService.NOTHING)) return;
+		if (parts[1].equals(ShopService.NOTHING)) {
+			chatValue.setSilent(true);
+			return;
+		}
 
 		long ownerId = Long.parseLong(parts[0]);
 		// владелец мог за это время удалить пользователя из друзей

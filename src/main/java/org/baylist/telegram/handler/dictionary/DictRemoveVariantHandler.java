@@ -42,10 +42,15 @@ public class DictRemoveVariantHandler implements DialogHandler {
 				Category category = dictViewHandler.getCategoryFromCallback(chatValue.getUserId(), callbackData);
 				selectedCategory.put(chatValue.getUserId(), category);
 				dictViewHandler.handleCategoryChoice(chatValue, category, true);
+			} else {
+				dictViewHandler.handlePageButton(chatValue, true);
 			}
 		} else {
 			String variants = chatValue.getInputText();
-			if (dictionaryService.validateVariants(variants)) {
+			if (!selectedCategory.containsKey(chatValue.getUserId())) {
+				menuService.dictionaryMainMenu(chatValue, false);
+				chatValue.setReplyText("удалять я люблю, но хотелось бы знать откуда.\nсначала выбери категорию кнопкой");
+			} else if (dictionaryService.validateVariants(variants)) {
 				List<String> variantList = Arrays.stream(variants.split("\n")).map(String::trim).toList();
 				Category category = selectedCategory.get(chatValue.getUserId());
 				List<String> deletedVariants = dictionaryService.removeVariants(variantList, category);

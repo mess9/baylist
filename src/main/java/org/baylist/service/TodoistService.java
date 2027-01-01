@@ -77,7 +77,7 @@ public class TodoistService {
 
 	public String clearBuyList(ChatValue chatValue) {
 		syncBuyListData(chatValue.getUser());
-		Optional<ProjectDto> buyListProject = todoistStateMap.get(chatValue.getUserId()).getBuyListProject();
+		Optional<ProjectDto> buyListProject = findBuylistProject(chatValue.getUser());
 		if (buyListProject.isPresent()) {
 			ProjectDto project = buyListProject.get();
 			project.getTasks().forEach(t -> todoistApi.deleteTask(chatValue.getToken(), t.getId()));
@@ -95,7 +95,7 @@ public class TodoistService {
 		syncBuyListData(recipient);
 		List<String> tasksInput = dictionaryService.splitInputTasks(input);
 		Map<String, Set<String>> inputTasks = dictionaryService.parseInputWithDict(tasksInput, recipient.userId());
-		Optional<ProjectDto> buyListProjectDb = todoistStateMap.get(recipient.userId()).getBuyListProject();
+		Optional<ProjectDto> buyListProjectDb = findBuylistProject(recipient);
 
 		if (buyListProjectDb.isPresent()) {
 			List<String> submittedTasks = submitToTodoist(chatValue.getUser(), recipient, buyListProjectDb, inputTasks);
@@ -123,19 +123,16 @@ public class TodoistService {
 			todoistStateMap.put(recipient.userId(),
 					new TodoistState(projects, todoistBuylistSections, todoistBuylistTasks));
 		} else {
+			todoistStateMap.remove(recipient.userId());
 			log.error("buylist project not found");
 		}
 	}
 
 	public String getBuylistProject(User recipient) {
 		syncBuyListData(recipient);
-		Optional<ProjectDto> projectByName = todoistStateMap.get(recipient.userId())
-				.getProjectByName(BUYLIST_PROJECT);
-		if (projectByName.isPresent()) {
-			return projectByName.get().toString();
-		} else {
-			return "Project not found";
-		}
+		return findBuylistProject(recipient)
+				.map(ProjectDto::toString)
+				.orElse("проекта со списком покупок не существует, можно настроить тут /start");
 	}
 
 	@Transactional
@@ -174,7 +171,9 @@ public class TodoistService {
 	}
 
 	public void changeCategoryForExistTasks(String token, Category category, User user, List<String> addedVariants) {
+		if (user.todoistToken() == null) return; // словарик можно вести и без Todoist
 		ProjectDto buylistProject = getBuylistProjectDto(user);
+		if (buylistProject.getProject() == null) return;
 		List<TaskResponse> tasksWithoutSection = buylistProject.getTasksWithoutSection();
 		Section section = buylistProject.getSections().stream()
 				.map(SectionDto::getSection)
@@ -189,10 +188,13 @@ public class TodoistService {
 
 	public ProjectDto getBuylistProjectDto(User recipient) {
 		syncBuyListData(recipient);
-		// если проекта ещё ни разу не было, то и состояния нет
-		return Optional.ofNullable(todoistStateMap.get(recipient.userId()))
-				.flatMap(TodoistState::getBuyListProject)
-				.orElseGet(ProjectDto::new);
+		return findBuylistProject(recipient).orElseGet(ProjectDto::new);
+	}
+
+	// если проекта в Todoist нет, то и состояния нет
+	private Optional<ProjectDto> findBuylistProject(User user) {
+		return Optional.ofNullable(todoistStateMap.get(user.userId()))
+				.flatMap(TodoistState::getBuyListProject);
 	}
 
 

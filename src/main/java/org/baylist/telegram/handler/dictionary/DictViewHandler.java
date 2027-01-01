@@ -25,11 +25,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import static org.baylist.dto.Constants.LIMIT_CHAR_FOR_ONE_PAGE;
+import static org.baylist.util.Util.escapeHtml;
 
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
 public class DictViewHandler implements DialogHandler {
+
+	private static final int HEADER_LENGTH = 500; // запас на название категории и пояснения
 
 	CommonResponseService responseService;
 	DictionaryService dictionaryService;
@@ -53,13 +56,11 @@ public class DictViewHandler implements DialogHandler {
 			} else if (callbackData.startsWith(Callbacks.CATEGORY_CHOICE.getCallbackData())) {
 				Category category = getCategoryFromCallback(chatValue.getUserId(), callbackData);
 				handleCategoryChoice(chatValue, category, false);
-			} else if (callbackData.equals(Callbacks.DICT_VIEW_PAGINATION_FORWARD.getCallbackData())) {
-				updatePagination(chatValue, true);
-			} else if (callbackData.equals(Callbacks.DICT_VIEW_PAGINATION_BACK.getCallbackData())) {
-				updatePagination(chatValue, false);
+			} else {
+				handlePageButton(chatValue, false);
 			}
 		} else {
-			menuService.dictionaryMainMenu(chatValue, true);
+			menuService.dictionaryMainMenu(chatValue, false);
 		}
 	}
 
@@ -77,7 +78,17 @@ public class DictViewHandler implements DialogHandler {
 		sendPaginatedResponse(chatValue, category.name(), paginate, 1, isRemove);
 	}
 
-	private void updatePagination(ChatValue chatValue, boolean forward) {
+	public void handlePageButton(ChatValue chatValue, boolean isRemove) {
+		switch (Callbacks.fromValue(chatValue.getCallbackData())) {
+			case DICT_VIEW_PAGINATION_FORWARD -> updatePagination(chatValue, true, isRemove);
+			case DICT_VIEW_PAGINATION_BACK -> updatePagination(chatValue, false, isRemove);
+			case DICT_VIEW_PAGE_NUMBER -> chatValue.setSilent(true);
+			default -> {
+			} // кнопка из другого меню, ответит Bot
+		}
+	}
+
+	private void updatePagination(ChatValue chatValue, boolean forward, boolean isRemove) {
 		PaginationState state = paginationStateMap.get(chatValue.getUserId());
 		if (state != null) {
 			int currentPage = state.getCurrentPage();
@@ -85,7 +96,9 @@ public class DictViewHandler implements DialogHandler {
 
 			if (newPage >= 1 && newPage <= state.getPages().size()) {
 				state.setCurrentPage(newPage);
-				sendPaginatedResponse(chatValue, state.getCategoryName(), state.getPages(), newPage, false);
+				sendPaginatedResponse(chatValue, state.getCategoryName(), state.getPages(), newPage, isRemove);
+			} else {
+				chatValue.setSilent(true); // дальше страниц нет
 			}
 		}
 	}
@@ -98,10 +111,10 @@ public class DictViewHandler implements DialogHandler {
 		StringBuilder sb = new StringBuilder();
 		InlineKeyboardMarkup markup = null;
 		if (paginate.isEmpty()) {
-			sb.append("Вариантов для категории - <b>\"").append(categoryName).append("\"</b> нет");
+			sb.append("Вариантов для категории - <b>\"").append(escapeHtml(categoryName)).append("\"</b> нет");
 		} else {
-			sb.append("Варианты для категории - ").append(categoryName).append(":\n");
-			paginate.get(currentPage).forEach(v -> sb.append("<code>").append(v).append("</code>\n"));
+			sb.append("Варианты для категории - ").append(escapeHtml(categoryName)).append(":\n");
+			paginate.get(currentPage).forEach(v -> sb.append("<code>").append(escapeHtml(v)).append("</code>\n"));
 			if (isRemove) {
 				sb.append("\n<i>введи список вариантов которые нужно удалить, в столбик. один или больше вариантов из этой категории</i>\n");
 			}
@@ -113,7 +126,7 @@ public class DictViewHandler implements DialogHandler {
 							.build(),
 					InlineKeyboardButton.builder()
 							.text(currentPage + "/" + paginate.size())
-							.callbackData("empty")
+							.callbackData(Callbacks.DICT_VIEW_PAGE_NUMBER.getCallbackData())
 							.build(),
 					InlineKeyboardButton.builder()
 							.text("->")
@@ -148,11 +161,12 @@ public class DictViewHandler implements DialogHandler {
 			int currentLength = 0;
 		};
 		return new HashMap<>(inputList.stream().collect(Collectors.groupingBy(str -> {
-			if (ref.currentLength + str.length() > LIMIT_CHAR_FOR_ONE_PAGE) {
+			int length = str.length() + 1; // и перенос строки
+			if (ref.currentLength + length > LIMIT_CHAR_FOR_ONE_PAGE - HEADER_LENGTH) {
 				ref.currentPageNum++;
 				ref.currentLength = 0;
 			}
-			ref.currentLength += str.length();
+			ref.currentLength += length;
 			return ref.currentPageNum;
 		})));
 	}

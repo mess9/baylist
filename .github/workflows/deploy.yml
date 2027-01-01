@@ -54,9 +54,11 @@ jobs:
           echo "${{ secrets.REMOTE_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
 
+      # кладём рядом под другим именем: если переписать jar под работающим ботом,
+      # он не сможет дочитать из него классы и перестанет отвечать
       - name: Copy JAR to remote server
         run: |
-          scp -o StrictHostKeyChecking=no -i ~/.ssh/deploy_key target/baylist-0.0.7.jar ${{ secrets.REMOTE_USER }}@${{ secrets.REMOTE_HOST }}:/home/ubuntu/deploy/
+          scp -o StrictHostKeyChecking=no -i ~/.ssh/deploy_key target/baylist-0.0.7.jar ${{ secrets.REMOTE_USER }}@${{ secrets.REMOTE_HOST }}:/home/ubuntu/deploy/baylist-0.0.7.jar.new
 
       - name: Deploy to remote server via SSH
         uses: appleboy/ssh-action@v0.1.7
@@ -67,6 +69,7 @@ jobs:
           port: 22
           script: |
             set -e
+            mv -f /home/ubuntu/deploy/baylist-0.0.7.jar.new /home/ubuntu/deploy/baylist-0.0.7.jar
             sudo systemctl restart buylist.service
             # бот может упасть уже после запуска сервиса, поэтому ждём, пока он поднимется целиком
             for i in $(seq 1 40); do

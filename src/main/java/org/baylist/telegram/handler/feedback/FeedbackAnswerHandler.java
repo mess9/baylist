@@ -18,6 +18,8 @@ public class FeedbackAnswerHandler implements DialogHandler {
 	// state FEEDBACK_ANSWER
 	@Override
 	public void handle(ChatValue chatValue) {
+		if (chatValue.isCallback()) return; // ждём сообщение, а не кнопку
+
 		User fil = userService.getFil();
 		chatValue.setReplyText("""
 				спасибо за обратную связь.

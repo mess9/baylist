@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import static org.baylist.util.Util.escapeHtml;
 import static org.baylist.dto.Constants.CATEGORIES;
 import static org.baylist.dto.Constants.DICT;
 import static org.baylist.dto.Constants.UNKNOWN_CATEGORY;
@@ -436,12 +437,12 @@ public class DictionaryService {
 
 
 	private void postAddedMessage(ChatValue chatValue, Category category, int inputVariantsCount, int addedVariantsCount) {
-		if (addedVariantsCount == inputVariantsCount) {
-			chatValue.setReplyText("все " + addedVariantsCount + " вариантов было добавлено в категорию - <b>" + category.name() + "</b>");
-		} else if (inputVariantsCount > addedVariantsCount) {
-			chatValue.setReplyText(addedVariantsCount + " вариантов было добавлено в категорию - <b>" + category.name() + "</b>");
-		} else if (addedVariantsCount == 0) {
+		if (addedVariantsCount == 0) {
 			chatValue.setReplyText("уже существующие варианты нельзя передобавить заново");
+		} else if (addedVariantsCount == inputVariantsCount) {
+			chatValue.setReplyText("все " + addedVariantsCount + " вариантов было добавлено в категорию - <b>" + escapeHtml(category.name()) + "</b>");
+		} else if (inputVariantsCount > addedVariantsCount) {
+			chatValue.setReplyText(addedVariantsCount + " вариантов было добавлено в категорию - <b>" + escapeHtml(category.name()) + "</b>");
 		}
 	}
 

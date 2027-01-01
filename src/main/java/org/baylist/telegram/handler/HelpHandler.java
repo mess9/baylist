@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.baylist.dto.telegram.Callbacks;
 import org.baylist.dto.telegram.ChatValue;
-import org.baylist.dto.telegram.State;
 import org.baylist.service.CommonResponseService;
 import org.baylist.service.MenuService;
 import org.baylist.telegram.handler.config.DialogHandler;
@@ -31,7 +30,8 @@ public class HelpHandler implements DialogHandler {
 				case BOT_HELP -> responseService.botHelp(chatValue);
 				case TODOIST_HELP -> responseService.todoistHelp(chatValue);
 				case FRIENDS_SETTINGS, DICT_SETTINGS, HELP -> menuService.help(chatValue, true);
-				default -> chatValue.setState(State.ERROR);
+				default -> {
+				} // кнопка из другого меню, ответит Bot
 			}
 		} else {
 			menuService.help(chatValue, false);

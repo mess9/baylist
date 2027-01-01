@@ -29,6 +29,7 @@ public class ChatValue {
 	private State state;
 
 	private String callbackAnswer; // всплывающее сообщение в ответ на нажатие кнопки
+	private boolean silent; // нажатие ничего не меняет, и отвечать на него не нужно
 	private Runnable afterReply; // что сделать, когда ответ уже отправлен
 
 
@@ -45,6 +46,10 @@ public class ChatValue {
 
 
 	//region GETTER
+	public boolean hasReply() {
+		return silent || callbackAnswer != null || editMessage != null || !message.getText().isBlank();
+	}
+
 	public String getInputText() {
 		if (update.getMessage().hasText()) {
 			return update.getMessage().getText();

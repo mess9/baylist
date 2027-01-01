@@ -39,7 +39,8 @@ public class DictMenuHandler implements DialogHandler {
 				case DICT_SUGGESTIONS -> switchSuggestions(chatValue);
 				case DICT_HELP -> responseService.dictHelp(chatValue);
 				case DICT_SETTINGS -> menuService.dictionaryMainMenu(chatValue, true);
-				default -> chatValue.setState(State.ERROR);
+				default -> {
+				} // кнопка из другого меню, ответит Bot
 			}
 		} else {
 			menuService.dictionaryMainMenu(chatValue, false);

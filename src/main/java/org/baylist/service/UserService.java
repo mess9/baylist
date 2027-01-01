@@ -105,7 +105,7 @@ public class UserService {
 		User friend = getUserFromDb(contact.getUserId());
 
 		if (friend != null) {
-			if (existFriend(user, friend.userId())) {
+			if (existFriend(user.userId(), friend.userId())) {
 				return false;
 			} else {
 				historyService.changeFriend(chatValue.getUser(), friend, Action.ADD_FRIEND);
@@ -268,15 +268,6 @@ public class UserService {
 		chatValue.setUser(newUser);
 		log.info("registered new user - {}", newUser.firstName());
 		historyService.register(newUser, Action.REGISTERED);
-	}
-
-	private boolean existFriend(User user, Long friend) {
-		List<User> friends = userRepository.friendMe(user.userId());
-		if (friends.isEmpty()) {
-			return false;
-		} else {
-			return friends.stream().anyMatch(f -> f.userId().equals(friend));
-		}
 	}
 
 	public boolean isExistToken(Long userId) {

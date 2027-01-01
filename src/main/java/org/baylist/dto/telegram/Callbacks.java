@@ -34,6 +34,7 @@ public enum Callbacks {
 	DICT_VIEW("dictView"),
 	DICT_VIEW_PAGINATION_BACK("dictViewPaginationBack"),
 	DICT_VIEW_PAGINATION_FORWARD("dictViewPaginationForward"),
+	DICT_VIEW_PAGE_NUMBER("empty"), // номер страницы: нажать можно, но ничего не произойдёт
 	DICT_HELP("dictHelp"),
 	DICT_ADD_CATEGORY("dictAddCategory"),
 	DICT_ADD_TASKS_TO_CATEGORY("dictAddTasksToCategory"),
@@ -60,6 +61,8 @@ public enum Callbacks {
 	BOT_HELP("botHelp"),
 	TODOIST_HELP("todoistHelp"),
 
+	UNKNOWN(""),
+
 	;
 
 
@@ -69,7 +72,7 @@ public enum Callbacks {
 		return Arrays.stream(Callbacks.values())
 				.filter(c -> c.getCallbackData().equals(callbackData))
 				.findAny()
-				.orElseThrow();
+				.orElse(UNKNOWN);
 	}
 
 }

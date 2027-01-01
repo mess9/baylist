@@ -39,8 +39,12 @@ public class DefaultHandler implements DialogHandler {
 			String callbackData = chatValue.getCallbackData();
 			if (callbackData.startsWith(Callbacks.SEND_TASK_TO.getCallbackData())) {
 				long recipientId = Long.parseLong(callbackData.substring(Callbacks.SEND_TASK_TO.getCallbackData().length()));
-				Long userId = chatValue.getUserId();
-				sendTasks(chatValue, userService.getUserFromDb(recipientId), inputTasksState.get(userId));
+				String input = inputTasksState.get(chatValue.getUserId());
+				if (input == null) { // бот перезапускался
+					chatValue.setReplyText("пока шёл выбор, кому это отправить, я успел перезагрузиться и всё забыл :(\nотправь список ещё раз");
+				} else {
+					sendTasks(chatValue, userService.getUserFromDb(recipientId), input);
+				}
 			} else if (callbackData.startsWith(Callbacks.VIEW_TASK_TO.getCallbackData())) {
 				long userId = Long.parseLong(callbackData.substring(Callbacks.VIEW_TASK_TO.getCallbackData().length()));
 				responseService.view(chatValue, userService.getUserFromDb(userId), false);

@@ -7,6 +7,16 @@ import org.telegram.telegrambots.meta.api.objects.Contact;
 @UtilityClass
 public class Util {
 
+	// для текстов с разметкой: из-за одного "<" в названии Telegram отказывается принимать всё сообщение
+	public static String escapeHtml(String text) {
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
+	public static String removeHtml(String text) {
+		return text.replaceAll("</?[a-z]+( [^>]*)?>", "")
+				.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+	}
+
 	public static String getName(User user) {
 		if (user.lastName() != null) {
 			return user.firstName() + " " + user.lastName();

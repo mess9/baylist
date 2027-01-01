@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static org.baylist.util.Util.escapeHtml;
+
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
@@ -29,12 +31,15 @@ public class DictRenameCategoryHandler implements DialogHandler {
 	public void handle(ChatValue chatValue) {
 		if (chatValue.isCallback()) {
 			String callbackData = chatValue.getCallbackData();
-			if (callbackData.startsWith(Callbacks.CATEGORY_CHOICE.getCallbackData())) {
+			if (callbackData.equals(Callbacks.DICT_SETTINGS.getCallbackData())) {
+				selectedCategory.remove(chatValue.getUserId());
+				menuService.dictionaryMainMenu(chatValue, true);
+			} else if (callbackData.startsWith(Callbacks.CATEGORY_CHOICE.getCallbackData())) {
 				Long categoryId = Long.parseLong(callbackData.substring(Callbacks.CATEGORY_CHOICE.getCallbackData().length()));
 				Long userId = chatValue.getUserId();
 				var categoryDb = dictionaryService.getCategoryByCategoryIdAndUserId(categoryId, userId);
 				selectedCategory.put(userId, categoryDb);
-				chatValue.setEditText("прошу ввести новое название для категории - [ <b>" + categoryDb.name() + "</b> ]");
+				chatValue.setEditText("прошу ввести новое название для категории - [ <b>" + escapeHtml(categoryDb.name()) + "</b> ]");
 				chatValue.setEditReplyParseModeHtml();
 				chatValue.setState(State.DICT_RENAME_CATEGORY);
 			}
@@ -52,9 +57,11 @@ public class DictRenameCategoryHandler implements DialogHandler {
 							? "категория переименована"
 							: "категория с таким названием уже существует");
 				} else {
-					chatValue.setEditText("название категории не может быть пустым");
-					chatValue.setEditReplyParseModeHtml();
+					chatValue.setReplyText("категория без названия - это очень философски, но в todoist такое не поймут.\nвведи хоть что-нибудь");
 				}
+			} else {
+				menuService.dictionaryMainMenu(chatValue, false);
+				chatValue.setReplyText("имя хорошее, но кому оно достанется?\nсначала выбери категорию кнопкой");
 			}
 		}
 	}

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.baylist.util.Util.escapeHtml;
 import static org.baylist.util.Util.getName;
 
 @Component
@@ -87,7 +88,7 @@ public class CommonResponseService {
 			chatValue.setState(State.MENU);
 		} else {
 			if (recipients.isEmpty()) {
-				menuService.mainMenu(chatValue, true);
+				menuService.mainMenu(chatValue, false);
 				chatValue.setReplyText(emptyError);
 				chatValue.setReplyParseModeHtml();
 			} else if (recipients.size() == 1) {
@@ -163,13 +164,13 @@ public class CommonResponseService {
 
 		sb.append("<b>сводная информация:</b>\n")
 				.append("вас зовут - ")
-				.append(getName(user))
+				.append(escapeHtml(getName(user)))
 				.append("\n\n");
 		if (existToken) {
 			sb.append("вы подключены к todoist\n\n");
 			if (!categoriesByUserId.isEmpty()) {
 				sb.append("вы создали категорий задач - ").append(categoriesByUserId.size()).append("\n");
-				categoriesByUserId.forEach(c -> sb.append(" <code>").append(c.name()).append("</code>\n"));
+				categoriesByUserId.forEach(c -> sb.append(" <code>").append(escapeHtml(c.name())).append("</code>\n"));
 				if (variantsTotal > 0) {
 					sb.append("<i>вы создали вариантов задач - </i>").append(variantsTotal).append("\n\n");
 				} else {
@@ -208,12 +209,12 @@ public class CommonResponseService {
 			if (friends.size() > 1) {
 				sb.append("у вас есть друзья:\n");
 				friends.forEach(f -> sb.append(" <code>")
-						.append(getName(f))
+						.append(escapeHtml(getName(f)))
 						.append("</code>\n"));
 			} else {
 				sb.append("у вас есть друг!\n");
 				friends.forEach(f -> sb.append(" <code>")
-						.append(getName(f))
+						.append(escapeHtml(getName(f)))
 						.append("</code>\n"));
 			}
 		} else {
@@ -225,12 +226,12 @@ public class CommonResponseService {
 		if (friendList.size() > 1) {
 			sb.append("друзья, которым вы можете отправлять задачи:\n");
 			friendList.forEach(f -> sb.append(" <code>")
-					.append(getName(f))
+					.append(escapeHtml(getName(f)))
 					.append("</code>\n"));
 		} else {
 			sb.append("друг, которому вы можете отправлять задачи:\n");
 			friendList.forEach(f -> sb.append(" <code>")
-					.append(getName(f))
+					.append(escapeHtml(getName(f)))
 					.append("</code>\n"));
 		}
 	}
@@ -537,6 +538,10 @@ public class CommonResponseService {
 
 	public void addFriend(ChatValue chatValue, Update update) {
 		Contact contact = update.getMessage().getContact();
+		if (contact.getUserId() == null) {
+			chatValue.setReplyText("у этого контакта нет telegram.\nдружить с ним придётся по старинке, вживую");
+			return;
+		}
 		if (userService.addFriend(chatValue, contact)) {
 			chatValue.setReplyText("друг добавлен");
 			InlineKeyboardMarkup markup = new InlineKeyboardMarkup(

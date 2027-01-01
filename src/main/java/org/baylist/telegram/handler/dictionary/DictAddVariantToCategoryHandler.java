@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static org.baylist.util.Util.escapeHtml;
+
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
@@ -46,7 +48,7 @@ public class DictAddVariantToCategoryHandler implements DialogHandler {
 						<code>- название задачи должно быть в одну строчку</code>
 						<code>- состоять из одного или нескольких слов</code>
 						<code>- без спецсимволов</code>
-						""".formatted(category.name()));
+						""".formatted(escapeHtml(category.name())));
 				chatValue.setEditReplyParseModeHtml();
 				chatValue.setState(State.DICT_ADD_TASK_TO_CATEGORY);
 				selectedCategoryStore.put(chatValue.getUserId(), category);
@@ -55,8 +57,10 @@ public class DictAddVariantToCategoryHandler implements DialogHandler {
 			Category selectedCategory = selectedCategoryStore.get(chatValue.getUserId());
 			if (selectedCategory != null) {
 				dictionaryService.addVariantToCategory(chatValue, selectedCategory);
+				selectedCategoryStore.remove(chatValue.getUserId());
 			} else {
-				chatValue.setState(State.ERROR);
+				menuService.dictionaryMainMenu(chatValue, false);
+				chatValue.setReplyText("добавить-то я добавлю, но куда?\nмысли читать пока не умею, сначала выбери категорию кнопкой");
 			}
 		}
 	}

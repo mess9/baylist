@@ -20,12 +20,17 @@ import org.telegram.telegrambots.longpolling.starter.AfterBotRegistration;
 import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
+import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboard;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
 import java.util.Map;
 
+import static org.baylist.util.Util.removeHtml;
 import static org.baylist.util.log.TgLog.inputLog;
 import static org.baylist.util.log.TgLog.outputLog;
 
@@ -34,6 +39,8 @@ import static org.baylist.util.log.TgLog.outputLog;
 @Slf4j
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateConsumer {
+
+	private static final int MAX_MESSAGE_LENGTH = 4096; // ограничение Telegram
 
 	String TOKEN_TG = System.getenv("TOKEN_TG");
 	UserService userService;
@@ -70,21 +77,27 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		}
 		inputLog(update);
 		ChatValue chatValue = new ChatValue(update);
-		userService.checkUser(chatValue);
-		commandChecker.checkCommandInput(chatValue);
-		DialogHandler handler = chooseHandler(chatValue);
 
 		try {
-			handler.handle(chatValue);
+			userService.checkUser(chatValue);
+			commandChecker.checkCommandInput(chatValue);
+			chooseHandler(chatValue).handle(chatValue);
+			if (!chatValue.hasReply()) {
+				replyNotUnderstood(chatValue);
+			}
 		} catch (TodoistApiException | FeignException e) {
 			log.error("Todoist не выполнил запрос", e);
 			replyTodoistError(chatValue);
+		} catch (Exception | LinkageError e) { // что бы ни случилось, молчать нельзя: это выглядит как зависший бот
+			log.error("не удалось обработать сообщение", e);
+			replyUnexpectedError(chatValue);
 		}
 
 		answerCallback(chatValue);
-		userService.saveUserInDb(chatValue.getUser());
-
-		menuService.defaultMenu(chatValue);
+		if (chatValue.getUser() != null) { // пользователя могло не получиться загрузить
+			userService.saveUserInDb(chatValue.getUser());
+			menuService.defaultMenu(chatValue);
+		}
 		sendMessageToTelegram(chatValue);
 		if (chatValue.getAfterReply() != null) {
 			chatValue.getAfterReply().run();
@@ -129,10 +142,44 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		}
 	}
 
-	private void replyTodoistError(ChatValue chatValue) {
-		// начатый ответ мог остаться от прерванной обработки
+	private static void replyNotUnderstood(ChatValue chatValue) {
+		if (chatValue.isCallback()) {
+			chatValue.setCallbackAnswer("эта кнопка своё уже отработала и ушла на покой. свежие кнопки живут тут: /menu");
+		} else {
+			chatValue.setReplyText("""
+					красиво написано, но сейчас я жду, что ты нажмёшь на кнопку
+					
+					/menu - главное меню
+					/default - режим ввода задач""");
+		}
+	}
+
+	private static void replyUnexpectedError(ChatValue chatValue) {
+		resetReply(chatValue);
+		chatValue.setReplyText("""
+				у-у-упс, что-то сломалось :(
+				это не ты, это я
+				
+				попробуй ещё раз чуть позже, вдруг само починится
+				а если не починится - жалуйся, не стесняйся
+				
+				/menu - главное меню
+				/default - режим ввода задач
+				/report - сообщить об ошибке""");
+	}
+
+	// начатый ответ мог остаться от прерванной обработки
+	private static void resetReply(ChatValue chatValue) {
 		chatValue.setEditMessage(null);
 		chatValue.setForwardMessage(null);
+		chatValue.setCallbackAnswer(null);
+		chatValue.setAfterReply(null);
+		chatValue.getMessage().setReplyMarkup(null);
+		chatValue.getMessage().setParseMode(null);
+	}
+
+	private static void replyTodoistError(ChatValue chatValue) {
+		resetReply(chatValue);
 		chatValue.setReplyText("""
 				Todoist не выполнил запрос, поэтому задачи могли добавиться не все
 				
@@ -143,16 +190,51 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 
 		try {
 			if (chatValue.getEditMessage() != null) {
-				telegramClient.execute(outputLog(chatValue.getEditMessage()));
+				sendEdit(chatValue.getEditMessage());
 			} else if (!chatValue.isCallback() || !chatValue.getMessage().getText().isEmpty()) { // на кнопку можно ответить и без сообщения
-				telegramClient.execute(outputLog(chatValue.getMessage()));
+				sendNew(chatValue.getMessage());
 				if (chatValue.getForwardMessage() != null) {
 					telegramClient.execute(chatValue.getForwardMessage());
 				}
 			}
 		} catch (TelegramApiException e) {
-			log.error(e.getMessage());
+			log.error("не удалось отправить ответ", e);
 		}
+	}
+
+	private void sendEdit(EditMessageText edit) throws TelegramApiException {
+		try {
+			telegramClient.execute(outputLog(edit));
+		} catch (TelegramApiRequestException e) {
+			if (!isRejected(e)) throw e;
+			if (String.valueOf(e.getApiResponse()).contains("message is not modified")) return; // там уже то, что нужно
+			log.error("Telegram не принял правку сообщения, отправляю новым", e);
+			sendPlain(edit.getChatId(), edit.getText(), edit.getParseMode(), edit.getReplyMarkup());
+		}
+	}
+
+	private void sendNew(SendMessage message) throws TelegramApiException {
+		try {
+			telegramClient.execute(outputLog(message));
+		} catch (TelegramApiRequestException e) {
+			if (!isRejected(e)) throw e;
+			log.error("Telegram не принял сообщение, отправляю без разметки", e);
+			sendPlain(message.getChatId(), message.getText(), message.getParseMode(), message.getReplyMarkup());
+		}
+	}
+
+	// запрос дошёл, но не понравился. при сбое сети повторять нельзя: сообщение могло уже отправиться
+	private static boolean isRejected(TelegramApiRequestException e) {
+		return Integer.valueOf(400).equals(e.getErrorCode());
+	}
+
+	private void sendPlain(String chatId, String text, String parseMode, ReplyKeyboard keyboard) throws TelegramApiException {
+		String plain = parseMode == null ? text : removeHtml(text);
+		telegramClient.execute(SendMessage.builder()
+				.chatId(chatId)
+				.text(plain.length() <= MAX_MESSAGE_LENGTH ? plain : plain.substring(0, MAX_MESSAGE_LENGTH - 1) + "…")
+				.replyMarkup(keyboard)
+				.build());
 	}
 
 }

@@ -11,6 +11,8 @@ import org.baylist.service.MenuService;
 import org.baylist.telegram.handler.config.DialogHandler;
 import org.springframework.stereotype.Component;
 
+import static org.baylist.util.Util.escapeHtml;
+
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
@@ -33,11 +35,11 @@ public class DictAddCategoryHandler implements DialogHandler {
 				responseService.cancelMessage(chatValue);
 			}
 		} else {
-			String category = chatValue.getUpdate().getMessage().getText().trim().toLowerCase();
+			String category = chatValue.getInputText().trim().toLowerCase();
 			Long userId = chatValue.getUserId();
 			if (dictionaryService.addCategory(category, userId)) {
 				dictionaryService.settingsShortMenu(chatValue,
-						"категория - [ <b>" + category + "</b> ] - добавлена",
+						"категория - [ <b>" + escapeHtml(category) + "</b> ] - добавлена",
 						false);
 			} else {
 				dictionaryService.settingsShortMenu(chatValue,

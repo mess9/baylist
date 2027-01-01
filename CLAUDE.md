@@ -42,6 +42,9 @@ For each Telegram update, `Bot.consume` runs these steps in order:
 2. Calls `UserService.checkUser`, which loads or creates the `User` and their `Dialog`. New users start in `State.START`.
 3. Calls `CommandChecker.checkCommandInput`, which maps slash and keyboard commands (the `Commands` enum) to a `State`. Callbacks skip this step.
 4. Calls `stateHandlers.get(state).handle(chatValue)`, then answers the callback query (`ChatValue.callbackAnswer` is an optional alert), saves the user, attaches the default menu, and sends the reply. A callback may leave the reply empty; then nothing is sent.
+5. Never leaves the user without an answer: any exception becomes an apology, and a handler that set no reply becomes "button no longer works" or "didn't understand". If silence is intended, call `ChatValue.setSilent(true)`. If Telegram rejects a reply (bad HTML, too long, message can't be edited), it is resent as plain text.
+
+Escape user text (tasks, categories, names) with `Util.escapeHtml` in HTML replies. `BotNeverSilentTest` runs every button and command in every `State` with real handlers, without the database or Todoist; run it after changing handlers.
 
 ### State machine
 
@@ -91,6 +94,7 @@ For each Telegram update, `Bot.consume` runs these steps in order:
 ## Deployment
 
 - `.github/workflows/deploy.yml` runs on every push to `master`. It builds with tests skipped, copies the jar over SCP and restarts the `buylist.service` systemd unit, then waits up to two minutes for `/actuator/health/liveness` and fails if the bot is not up. **The jar name `baylist-0.0.7.jar` is hard-coded in the workflow**, so update it whenever the `pom.xml` version changes.
+- The jar is uploaded as `.jar.new` and then moved into place. Never overwrite the jar of the running bot: it loads classes from it lazily and stops answering.
 - The frontend is deployed by a separate workflow when a `front_v*` tag is pushed (built with npm on the server and served by nginx).
 
 ## Conventions

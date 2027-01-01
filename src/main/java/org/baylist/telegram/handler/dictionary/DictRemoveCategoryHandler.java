@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static org.baylist.util.Util.escapeHtml;
+
 @Component
 @RequiredArgsConstructor
 @FieldDefaults(makeFinal = true, level = lombok.AccessLevel.PRIVATE)
@@ -44,33 +46,32 @@ public class DictRemoveCategoryHandler implements DialogHandler {
 
 				Long userId = chatValue.getUserId();
 
-				if (selectedCategoryState.containsKey(userId)) {
-					SelectedCategoryState selectedState = selectedCategoryState.get(userId);
-					if (!selectedState.getSelectedCategories().contains(removalCategory)) {
-						selectedState.getSelectedCategories().add(removalCategory);
-					} else {
-						selectedState.getSelectedCategories().remove(removalCategory);
-					}
-				} else {
-					if (removalCategory != null) {
-						selectedCategoryState.put(userId, new SelectedCategoryState(allCategories, new ArrayList<>(List.of(removalCategory))));
-					}
+				// выбранное раньше могли уже удалить или переименовать
+				List<Category> selected = new ArrayList<>(selectedCategories(userId));
+				selected.retainAll(allCategories);
+				if (removalCategory != null && !selected.remove(removalCategory)) {
+					selected.add(removalCategory);
 				}
+				selectedCategoryState.put(userId, new SelectedCategoryState(allCategories, selected));
 				responseService.textChoiceRemoveCategory(chatValue);
 				tgButtonService.categoriesChoiceKeyboardEdit(chatValue, State.DICT_REMOVE_CATEGORY,
 						selectedCategoryState.get(userId));
 			} else if (callbackData.startsWith(Callbacks.REMOVE_CATEGORY.getCallbackData())) {
-				List<Category> selectedCategories = selectedCategoryState.get(chatValue.getUserId()).getSelectedCategories();
+				List<Category> selectedCategories = selectedCategories(chatValue.getUserId());
+				if (selectedCategories.isEmpty()) {
+					chatValue.setCallbackAnswer("сжигать пока нечего, сначала выбери жертв");
+					return;
+				}
 				dictionaryService.removeCategory(selectedCategories);
 				if (selectedCategories.size() > 1) {
 					StringBuilder sb = new StringBuilder();
-					selectedCategories.forEach(c -> sb.append(" - <b>").append(c.name()).append("</b>\n"));
+					selectedCategories.forEach(c -> sb.append(" - <b>").append(escapeHtml(c.name())).append("</b>\n"));
 					dictionaryService.settingsShortMenu(chatValue,
 							"категории:\n" + sb + "\nудалены",
 							true);
 				} else {
 					dictionaryService.settingsShortMenu(chatValue,
-							"категория - [ <b>" + selectedCategories.getFirst().name() + "</b> ] - удалена",
+							"категория - [ <b>" + escapeHtml(selectedCategories.getFirst().name()) + "</b> ] - удалена",
 							true);
 				}
 				selectedCategoryState.remove(chatValue.getUserId());
@@ -80,7 +81,16 @@ public class DictRemoveCategoryHandler implements DialogHandler {
 				menuService.dictionaryMainMenu(chatValue, true);
 				selectedCategoryState.remove(chatValue.getUserId());
 			}
+		} else {
+			selectedCategoryState.remove(chatValue.getUserId());
+			menuService.dictionaryMainMenu(chatValue, false);
+			chatValue.setReplyText("приговоры в письменном виде не принимаются.\nкатегории на удаление выбираются кнопками");
 		}
+	}
+
+	private List<Category> selectedCategories(Long userId) {
+		SelectedCategoryState state = selectedCategoryState.get(userId);
+		return state == null ? List.of() : state.getSelectedCategories();
 	}
 
 }

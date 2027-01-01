@@ -25,10 +25,14 @@ public class ErrorHandler implements DialogHandler {
 					""");
 			chatValue.setState(State.DEFAULT);
 		} else {
-			if (chatValue.getInputText() != null && chatValue.getInputText().startsWith("/")) {
-				chatValue.setReplyText("я не знаю такой команды :(");
-				chatValue.setState(State.DEFAULT);
-			}
+			chatValue.setReplyText(chatValue.getInputText().startsWith("/")
+					? "я не знаю такой команды :("
+					: """
+					я тут приходил в себя после прошлой ошибки и всё прослушал
+					
+					теперь я снова в режиме ввода задач
+					если это был список - отправь его ещё раз""");
+			chatValue.setState(State.DEFAULT);
 		}
 	}
 
