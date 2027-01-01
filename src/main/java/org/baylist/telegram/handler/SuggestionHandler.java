@@ -55,13 +55,8 @@ public class SuggestionHandler implements DialogHandler {
 	}
 
 	private String apply(ChatValue chatValue, SuggestionDialog dialog, String action) {
-		switch (action) {
-			case SuggestionService.YES -> {
-				return accept(chatValue, dialog);
-			}
-			case SuggestionService.NO -> dialog.next();
-			default -> dialog.toggle(Integer.parseInt(action));
-		}
+		if (SuggestionService.YES.equals(action)) return accept(chatValue, dialog);
+		if (SuggestionService.NO.equals(action)) dialog.next();
 		return "";
 	}
 

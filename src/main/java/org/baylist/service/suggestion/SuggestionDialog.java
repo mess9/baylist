@@ -5,11 +5,9 @@ import lombok.Getter;
 import lombok.experimental.FieldDefaults;
 
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,7 +22,6 @@ public class SuggestionDialog {
 	final long userId;
 	final long recipientId;
 	final List<Step> steps;
-	final Set<Integer> excluded = new HashSet<>();
 	final Map<String, List<String>> accepted = new LinkedHashMap<>();
 	int current;
 
@@ -44,22 +41,12 @@ public class SuggestionDialog {
 		return steps.get(current);
 	}
 
-	public void toggle(int task) {
-		if (!excluded.remove(task)) excluded.add(task);
-	}
-
-	public List<String> selectedTasks() {
-		List<String> tasks = step().tasks();
-		return tasks.stream().filter(t -> !excluded.contains(tasks.indexOf(t))).toList();
-	}
-
 	public void accept(List<String> added) {
 		if (!added.isEmpty()) accepted.put(step().category(), added);
 		next();
 	}
 
 	public void next() {
-		excluded.clear();
 		current++;
 	}
 

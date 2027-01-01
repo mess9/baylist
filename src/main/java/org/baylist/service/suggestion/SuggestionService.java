@@ -18,13 +18,13 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import static org.baylist.util.log.TgLog.outputLog;
 
@@ -42,6 +42,7 @@ public class SuggestionService {
 
 	static final int MAX_TASKS = 35; // чтобы итог со всеми задачами поместился в одно сообщение
 	static final int MAX_TASK_LENGTH = 100;
+	private static final String INDENT = "      ";
 	private static final Duration DIALOG_TTL = Duration.ofDays(1);
 
 	CategoryClassifier classifier;
@@ -89,19 +90,18 @@ public class SuggestionService {
 	}
 
 	/**
-	 * Заносит выбранные задачи текущего шага в словарик получателя и переносит их в раздел категории в Todoist.
+	 * Заносит задачи текущего шага в словарик получателя и переносит их в раздел категории в Todoist.
 	 */
 	public void accept(SuggestionDialog dialog, User recipient) {
-		List<String> tasks = dialog.selectedTasks();
 		Optional<Category> category = dictionaryService.getCategoriesByUserIdNoCache(recipient.userId()).stream()
 				.filter(c -> c.name().equalsIgnoreCase(dialog.step().category()))
 				.findAny();
 		// категорию могли удалить, пока сообщение висело в чате
-		if (tasks.isEmpty() || category.isEmpty()) {
+		if (category.isEmpty()) {
 			dialog.next();
 			return;
 		}
-		dialog.accept(dictionaryService.learnVariants(recipient, category.get(), tasks));
+		dialog.accept(dictionaryService.learnVariants(recipient, category.get(), dialog.step().tasks()));
 	}
 
 	public String text(SuggestionDialog dialog) {
@@ -109,10 +109,10 @@ public class SuggestionService {
 			return """
 					🤖 подсказка %d из %d
 					
-					добавить это в категорию «%s»?
+					добавить в категорию «%s»?
 					
-					лишнее можно убрать, нажав на него""".formatted(
-					dialog.getCurrent() + 1, dialog.getSteps().size(), dialog.step().category());
+					%s""".formatted(dialog.getCurrent() + 1, dialog.getSteps().size(), dialog.step().category(),
+					dialog.step().tasks().stream().map(t -> INDENT + t).collect(Collectors.joining("\n")));
 		}
 		if (dialog.getAccepted().isEmpty()) {
 			return "🤖 ок, ничего не добавляю, задачи остались без категории";
@@ -129,14 +129,8 @@ public class SuggestionService {
 	public InlineKeyboardMarkup keyboard(SuggestionDialog dialog) {
 		if (dialog.isFinished()) return null;
 
-		List<InlineKeyboardRow> rows = new ArrayList<>();
-		List<String> tasks = dialog.step().tasks();
-		for (int i = 0; i < tasks.size(); i++) {
-			String mark = dialog.getExcluded().contains(i) ? "▫️ " : "✅ ";
-			rows.add(new InlineKeyboardRow(button(dialog, mark + tasks.get(i), String.valueOf(i))));
-		}
-		rows.add(new InlineKeyboardRow(button(dialog, "да", YES), button(dialog, "нет", NO)));
-		return new InlineKeyboardMarkup(rows);
+		return new InlineKeyboardMarkup(List.of(
+				new InlineKeyboardRow(button(dialog, "да", YES), button(dialog, "нет", NO))));
 	}
 
 	// в кнопке есть номер шага, чтобы повторное нажатие не засчиталось следующей категории

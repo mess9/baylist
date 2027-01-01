@@ -114,7 +114,9 @@ public class MenuService {
 						.callbackData(Callbacks.DICT_REMOVE_VARIANT.getCallbackData())
 						.build()),
 				new InlineKeyboardRow(InlineKeyboardButton.builder()
-						.text("\uD83E\uDD16 подсказки категорий: " + (chatValue.getUser().suggestCategories() ? "вкл" : "выкл") + invisibleSpace.repeat(3))
+						.text("\uD83E\uDD16 подсказки категорий: " + (chatValue.getUser().suggestCategories()
+								? "вкл" + invisibleSpace.repeat(6)
+								: "выкл" + invisibleSpace.repeat(5)))
 						.callbackData(Callbacks.DICT_SUGGESTIONS.getCallbackData())
 						.build()),
 				new InlineKeyboardRow(InlineKeyboardButton.builder()

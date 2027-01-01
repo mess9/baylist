@@ -84,20 +84,17 @@ class SuggestionTest {
 	@Test
 	void categoriesAreAskedOneByOneInOneMessage() throws Exception {
 		SendMessage first = suggest();
-		assertThat(first.getText()).contains("1 из 2", "«овощи»");
-		assertThat(buttons(first)).containsExactly("✅ Репа", "✅ клей", "да", "нет");
+		assertThat(first.getText()).contains("1 из 2", "«овощи»").endsWith("\n      Репа\n      клей");
+		assertThat(buttons(first)).containsExactly("да", "нет");
 
-		EditMessageText withoutGlue = press(first, "✅ клей");
-		assertThat(buttons(withoutGlue)).containsExactly("✅ Репа", "▫️ клей", "да", "нет");
-
-		EditMessageText second = press(withoutGlue, "да");
-		verify(dictionary).learnVariants(FRIEND, VEGETABLES, List.of("Репа"));
-		assertThat(second.getText()).contains("2 из 2", "«аптека»");
-		assertThat(buttons(second)).containsExactly("✅ бинт", "да", "нет");
+		EditMessageText second = press(first, "да");
+		verify(dictionary).learnVariants(FRIEND, VEGETABLES, List.of("Репа", "клей"));
+		assertThat(second.getText()).contains("2 из 2", "«аптека»").endsWith("\n      бинт");
+		assertThat(buttons(second)).containsExactly("да", "нет");
 
 		EditMessageText finish = press(second, "нет");
 		verify(dictionary, never()).learnVariants(any(), eq(PHARMACY), any());
-		assertThat(finish.getText()).contains("«овощи»: Репа").doesNotContain("аптека");
+		assertThat(finish.getText()).contains("«овощи»: Репа, клей").doesNotContain("аптека");
 		assertThat(finish.getReplyMarkup()).isNull();
 	}
 
