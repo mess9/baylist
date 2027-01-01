@@ -123,6 +123,18 @@ class CategoryClassifierTest {
 	}
 
 	@Test
+	void wordsSimilarToTasksAreAlwaysInExamples() {
+		answer = "{\"items\":[]}";
+		Set<String> words = IntStream.range(0, 100).mapToObj("лекарство%02d"::formatted)
+				.collect(Collectors.toCollection(TreeSet::new));
+		words.add("витамин д");
+
+		withClassifier("key", c -> c.classify(List.of("тест", "Витамины"), Map.of("аптека", words)));
+
+		assertThat(request.get().at("/messages/0/content").asString()).contains("- аптека: витамин д, лекарство00,");
+	}
+
+	@Test
 	void brokenAnswerIsAnError() {
 		answer = "";
 		withClassifier("key", c -> assertThatThrownBy(() -> c.classify(List.of("репа"), DICTIONARY)));

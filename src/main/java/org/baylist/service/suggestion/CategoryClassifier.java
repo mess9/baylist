@@ -33,7 +33,9 @@ import java.util.stream.Stream;
 public class CategoryClassifier {
 
 	static final String DONT_KNOW = "не знаю";
-	static final int EXAMPLES_IN_CATEGORY = 20;
+	static final int EXAMPLES_IN_CATEGORY = 20; // похожих на задачи и столько же остальных
+	private static final int MIN_WORD_LENGTH = 3;
+	private static final int ROOT_LENGTH = 5;
 
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 	private static final String INSTRUCTION = """
@@ -72,7 +74,7 @@ public class CategoryClassifier {
 
 		// готовые сообщения, а не шаблоны: фигурные скобки в задачах не должны ломать запрос
 		String answer = chatClient.prompt()
-				.messages(new SystemMessage(instruction(dictionary)), new UserMessage(numbered(tasks)))
+				.messages(new SystemMessage(instruction(tasks, dictionary)), new UserMessage(numbered(tasks)))
 				.options(OpenAiChatOptions.builder().responseFormat(ResponseFormat.builder()
 						.jsonSchema(schema(dictionary.keySet()))
 						.strict(true)
@@ -100,23 +102,42 @@ public class CategoryClassifier {
 		return result;
 	}
 
-	private static String instruction(Map<String, Set<String>> dictionary) {
+	private static String instruction(List<String> tasks, Map<String, Set<String>> dictionary) {
 		String categories = dictionary.entrySet().stream()
-				.map(e -> "- " + e.getKey() + (e.getValue().isEmpty() ? "" : ": " + String.join(", ", examples(e.getValue()))))
+				.map(e -> "- " + e.getKey()
+						+ (e.getValue().isEmpty() ? "" : ": " + String.join(", ", examples(e.getValue(), tasks))))
 				.collect(Collectors.joining("\n"));
 		return INSTRUCTION.formatted(DONT_KNOW, categories);
 	}
 
 	/**
-	 * Похожие слова ("морковка", "морковь") по алфавиту стоят рядом, поэтому берём слова через равные
-	 * промежутки: так примеры выходят разными.
+	 * Сначала слова, похожие на сами задачи: "витамин д" подскажет, куда положить "витамины".
+	 * Затем остальные, через равные промежутки по алфавиту: однокоренные стоят рядом, и примеры выходят разными.
 	 */
-	static List<String> examples(Collection<String> words) {
-		List<String> sorted = words.stream().sorted().toList();
-		int count = Math.min(sorted.size(), EXAMPLES_IN_CATEGORY);
-		return IntStream.range(0, count)
-				.mapToObj(i -> sorted.get(i * sorted.size() / count))
+	static List<String> examples(Collection<String> words, List<String> tasks) {
+		Map<Boolean, List<String>> bySimilarity = words.stream().sorted()
+				.collect(Collectors.partitioningBy(w -> tasks.stream().anyMatch(t -> isSimilar(w, t))));
+		return Stream.of(bySimilarity.get(true), bySimilarity.get(false))
+				.flatMap(CategoryClassifier::evenly)
 				.toList();
+	}
+
+	private static Stream<String> evenly(List<String> words) {
+		int count = Math.min(words.size(), EXAMPLES_IN_CATEGORY);
+		return IntStream.range(0, count).mapToObj(i -> words.get(i * words.size() / count));
+	}
+
+	/**
+	 * Похожи, если хотя бы одно слово начинается одинаково.
+	 */
+	private static boolean isSimilar(String a, String b) {
+		return roots(a).anyMatch(root -> roots(b).anyMatch(root::equals));
+	}
+
+	private static Stream<String> roots(String text) {
+		return Stream.of(text.toLowerCase().split("[^\\p{L}\\d]+"))
+				.filter(w -> w.length() >= MIN_WORD_LENGTH)
+				.map(w -> w.substring(0, Math.min(w.length(), ROOT_LENGTH)));
 	}
 
 	private static String numbered(List<String> tasks) {
