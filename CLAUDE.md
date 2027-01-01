@@ -71,11 +71,11 @@ Escape user text (tasks, categories, names) with `Util.escapeHtml` in HTML repli
 
 ### Shopping list with checkmarks (`ShopHandler`, `ShopService`)
 
-1. `/shop` or a "🛒 в магазин" button sends one message where every task is a button. A tap edits the message at once and puts the mark into `MarksBuffer`.
+1. `/shop` or a "🛒 в магазин" button sends one Rich Message (`sendRichMessage`, HTML): category headings and one left-aligned `<tg-button style="link">` per task, with "обновить" and "готово" as a normal inline keyboard below. Ordinary inline buttons cannot be left-aligned, so do not go back to them. A tap edits the message at once and puts the mark into `MarksBuffer`. If Telegram rejects the rich message, `Bot` sends it as plain text.
 2. Buttons are `shop:<ownerId>:<action>[:<taskId>]`, routed by `Bot` to `ShopHandler` in any `State` (also the text `/shop`; `CommandChecker` only sets `DEFAULT`). Access is rechecked on each tap through `checkRecipients`, so friends can also tick off tasks.
-3. The list state lives in the keyboard itself (button text and action), so it survives a restart. `ShopHandler.shownLists` keeps the latest keyboard because on fast taps Telegram sends one without the previous marks.
+3. The list state lives in the message itself (button text and action): `ShopService.parse` rebuilds `ShopList` from the `RichMessage` that arrives with the tap, so the list survives a restart. Keep `html` and `parse` in step. `ShopHandler.shownLists` keeps the latest list because on fast taps Telegram sends one without the previous marks.
 4. `MarksBuffer` sends the marks as one `/sync` request (form-encoded, up to 100 commands) a minute after the last tap, at most 5 minutes after the first, or right after "готово". `syncBuyListData` flushes it first, otherwise bought tasks would look open. A failed request is retried with the same command UUIDs; marks that Todoist rejects are reported in the chat. The buffer is in memory: a normal stop flushes it, a crash loses it.
-5. A tap must not call Todoist or resync the project; only opening and "обновить" do. Keep `MAX_BUTTONS` under Telegram's limit of 100 buttons, and callback data under 64 bytes.
+5. A tap must not call Todoist or resync the project; only opening and "обновить" do. `MAX_TASKS` caps the list (Telegram allows 500 blocks per message); keep callback data under 64 bytes.
 
 ### Other notes
 

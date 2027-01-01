@@ -5,10 +5,12 @@ import org.baylist.db.entity.User;
 import org.baylist.service.DialogService;
 import org.telegram.telegrambots.meta.api.methods.ForwardMessage;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboard;
+import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage;
 
 import static org.baylist.util.SpringBeans.getBean;
 import static org.telegram.telegrambots.meta.api.methods.ParseMode.HTML;
@@ -22,6 +24,7 @@ public class ChatValue {
 
     private Update update;
     private SendMessage message;
+	private SendRichMessage richMessage; // если есть, отправляется вместо message
     private ForwardMessage forwardMessage;
 	private EditMessageText editMessage;
 
@@ -47,7 +50,7 @@ public class ChatValue {
 
 	//region GETTER
 	public boolean hasReply() {
-		return silent || callbackAnswer != null || editMessage != null || !message.getText().isBlank();
+		return silent || callbackAnswer != null || editMessage != null || richMessage != null || !message.getText().isBlank();
 	}
 
 	public String getInputText() {
@@ -83,18 +86,40 @@ public class ChatValue {
         this.message.setText(text);
     }
 
+	public void setReplyRich(String html, InlineKeyboardMarkup markup) {
+		this.richMessage = SendRichMessage.builder()
+				.chatId(chatId)
+				.richMessage(rich(html))
+				.replyMarkup(markup)
+				.build();
+	}
+
 	public void setEditText(String text) {
-		int messageId;
-		if (update.hasMessage()) {
-			messageId = update.getMessage().getMessageId();
-		} else {
-			messageId = update.getCallbackQuery().getMessage().getMessageId();
-		}
 		this.editMessage = EditMessageText.builder()
 				.text(text)
 				.chatId(chatId)
-				.messageId(messageId)
+				.messageId(messageId())
 				.build();
+	}
+
+	public void setEditRich(String html, InlineKeyboardMarkup markup) {
+		this.editMessage = EditMessageText.builder()
+				.richMessage(rich(html))
+				.chatId(chatId)
+				.messageId(messageId())
+				.replyMarkup(markup)
+				.build();
+	}
+
+	private int messageId() {
+		return update.hasMessage()
+				? update.getMessage().getMessageId()
+				: update.getCallbackQuery().getMessage().getMessageId();
+	}
+
+	// иначе Telegram сам превратит в ссылки всё, что на них похоже, и разобьёт текст на части
+	private static InputRichMessage rich(String html) {
+		return InputRichMessage.builder().html(html).skipEntityDetection(true).build();
 	}
 
     public void setReplyParseModeHtml() {

@@ -55,6 +55,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationContext;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.ApiResponse;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
@@ -312,7 +313,8 @@ class BotNeverSilentTest {
 		List<String> sentTexts() {
 			return sent.stream().map(s -> switch (s) {
 				case SendMessage m -> m.getText();
-				case EditMessageText e -> e.getText();
+				case SendRichMessage m -> m.getRichMessage().getHtml();
+				case EditMessageText e -> e.getRichMessage() == null ? e.getText() : e.getRichMessage().getHtml();
 				case AnswerCallbackQuery a -> a.getText();
 				default -> null;
 			}).filter(t -> t != null && !t.isBlank()).toList();

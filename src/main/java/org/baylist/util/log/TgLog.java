@@ -2,10 +2,12 @@ package org.baylist.util.log;
 
 import lombok.extern.slf4j.Slf4j;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.Contact;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
+import static org.baylist.util.Util.richToText;
 import static org.baylist.util.log.LogUtil.reduceEmptyLines;
 
 @Slf4j
@@ -26,9 +28,18 @@ public class TgLog {
 		return message;
 	}
 
+	public static SendRichMessage outputLog(SendRichMessage message) {
+		log.info(" -> Answer to chat id - {}, \n Text - {}",
+				message.getChatId(),
+				richToText(message.getRichMessage().getHtml()));
+		return message;
+	}
+
 	public static EditMessageText outputLog(EditMessageText message) {
 		String chatId = message.getChatId();
-		String text = message.getText();
+		String text = message.getRichMessage() == null
+				? message.getText()
+				: richToText(message.getRichMessage().getHtml());
 		text = reduceEmptyLines(text);
 		if (text.length() > QUANTITY_CHAR_TO_CUT_MESSAGE) {
 			text = text.substring(0, QUANTITY_CHAR_TO_CUT_MESSAGE) + "...";

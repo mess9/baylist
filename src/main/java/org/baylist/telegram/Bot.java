@@ -21,6 +21,7 @@ import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot;
 import org.telegram.telegrambots.longpolling.util.LongPollingSingleThreadUpdateConsumer;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.send.SendRichMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboard;
@@ -31,6 +32,7 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 import java.util.Map;
 
 import static org.baylist.util.Util.removeHtml;
+import static org.baylist.util.Util.richToText;
 import static org.baylist.util.log.TgLog.inputLog;
 import static org.baylist.util.log.TgLog.outputLog;
 
@@ -171,6 +173,7 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 	// начатый ответ мог остаться от прерванной обработки
 	private static void resetReply(ChatValue chatValue) {
 		chatValue.setEditMessage(null);
+		chatValue.setRichMessage(null);
 		chatValue.setForwardMessage(null);
 		chatValue.setCallbackAnswer(null);
 		chatValue.setAfterReply(null);
@@ -191,6 +194,8 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		try {
 			if (chatValue.getEditMessage() != null) {
 				sendEdit(chatValue.getEditMessage());
+			} else if (chatValue.getRichMessage() != null) {
+				sendRich(chatValue.getRichMessage());
 			} else if (!chatValue.isCallback() || !chatValue.getMessage().getText().isEmpty()) { // на кнопку можно ответить и без сообщения
 				sendNew(chatValue.getMessage());
 				if (chatValue.getForwardMessage() != null) {
@@ -209,7 +214,25 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 			if (!isRejected(e)) throw e;
 			if (String.valueOf(e.getApiResponse()).contains("message is not modified")) return; // там уже то, что нужно
 			log.error("Telegram не принял правку сообщения, отправляю новым", e);
-			sendPlain(edit.getChatId(), edit.getText(), edit.getParseMode(), edit.getReplyMarkup());
+			if (edit.getRichMessage() != null) {
+				sendRich(SendRichMessage.builder()
+						.chatId(edit.getChatId())
+						.richMessage(edit.getRichMessage())
+						.replyMarkup(edit.getReplyMarkup())
+						.build());
+			} else {
+				sendPlain(edit.getChatId(), edit.getText(), edit.getParseMode(), edit.getReplyMarkup());
+			}
+		}
+	}
+
+	private void sendRich(SendRichMessage message) throws TelegramApiException {
+		try {
+			telegramClient.execute(outputLog(message));
+		} catch (TelegramApiRequestException e) {
+			if (!isRejected(e)) throw e;
+			log.error("Telegram не принял сообщение с кнопками в тексте, отправляю обычным", e);
+			sendPlain(message.getChatId(), richToText(message.getRichMessage().getHtml()), null, message.getReplyMarkup());
 		}
 	}
 

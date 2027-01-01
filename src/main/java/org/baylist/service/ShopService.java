@@ -5,6 +5,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.baylist.db.entity.User;
 import org.baylist.dto.telegram.Callbacks;
+import org.baylist.dto.telegram.ShopList;
+import org.baylist.dto.telegram.ShopList.Group;
+import org.baylist.dto.telegram.ShopList.Item;
 import org.baylist.dto.todoist.ProjectDto;
 import org.baylist.dto.todoist.SectionDto;
 import org.baylist.dto.todoist.api.TaskResponse;
@@ -12,16 +15,29 @@ import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardRow;
+import org.telegram.telegrambots.meta.api.objects.richblock.RichBlock;
+import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockButtons;
+import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockFooter;
+import org.telegram.telegrambots.meta.api.objects.richblock.RichBlockSectionHeading;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichMessage;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichMessageButton;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichText;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextConcat;
+import org.telegram.telegrambots.meta.api.objects.richtext.RichTextPlain;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static org.baylist.util.Util.escapeHtml;
 import static org.baylist.util.Util.getName;
 
 /**
- * Список покупок, где каждый товар - это кнопка с галочкой.
- * Всё состояние списка хранится в самих кнопках, поэтому он переживает перезапуск бота.
+ * Список покупок, где каждый товар - это кнопка прямо в тексте сообщения (Rich Message).
+ * Обычные кнопки под сообщением не подходят: их текст нельзя прижать к левому краю.
+ * Всё состояние списка читается из самого сообщения, поэтому он переживает перезапуск бота.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,24 +49,23 @@ public class ShopService {
 	public static final String RETURN = "return";
 	public static final String REFRESH = "refresh";
 	public static final String DONE = "done";
-	public static final String NOTHING = "nothing"; // заголовки: нажать можно, но ничего не произойдёт
+	public static final String NOTHING = "nothing"; // заголовки в списках старого вида, которые ещё висят в чатах
 
-	static final int MAX_BUTTONS = 70; // Telegram принимает не больше 100 кнопок и ограничивает их общий размер
+	static final int MAX_TASKS = 100; // Telegram принимает до 500 блоков, а предел числа кнопок не называет
 	static final int MAX_NAME_LENGTH = 40;
-	static final int SHORT_NAME_LENGTH = 14; // такие названия помещаются по два в ряд
 
-	private static final String TO_BUY = "⬜ ";
-	private static final String BOUGHT = "✅ ";
+	private static final String TO_BUY = "○ ";
+	private static final String BOUGHT = "✓ ";
 
 	TodoistService todoistService;
 	MarksBuffer marksBuffer;
 
 	/**
-	 * @return null, если в Todoist нет проекта со списком покупок
+	 * @return пусто, если в Todoist нет проекта со списком покупок
 	 */
-	public InlineKeyboardMarkup load(User owner) {
+	public Optional<ShopList> load(User owner) {
 		ProjectDto project = todoistService.getBuylistProjectDto(owner);
-		return project.getProject() == null ? null : keyboard(owner.userId(), project);
+		return project.getProject() == null ? Optional.empty() : Optional.of(shopList(project));
 	}
 
 	/**
@@ -64,41 +79,45 @@ public class ShopService {
 		marksBuffer.sendSoon(owner);
 	}
 
+	public String html(ShopList list, User owner, User viewer) {
+		return header(list, owner, viewer)
+				+ groupsHtml(list, item -> taskButton(owner.userId(), item))
+				+ (list.notice() == null ? "" : "<footer>" + escapeHtml(list.notice()) + "</footer>");
+	}
+
 	/**
-	 * @return та же клавиатура, где у товара стоит или снята галочка
+	 * Итог похода: нажимать больше нечего, остались только некупленные товары.
 	 */
-	public InlineKeyboardMarkup mark(InlineKeyboardMarkup keyboard, long ownerId, String taskId, boolean bought) {
-		String toBuyData = data(ownerId, BUY, taskId);
-		String boughtData = data(ownerId, RETURN, taskId);
-		return new InlineKeyboardMarkup(keyboard.getKeyboard().stream()
-				.map(row -> new InlineKeyboardRow(row.stream()
-						.map(b -> b.getCallbackData().equals(toBuyData) || b.getCallbackData().equals(boughtData)
-								? button((bought ? BOUGHT : TO_BUY) + name(b), bought ? boughtData : toBuyData)
-								: b)
-						.toList()))
-				.toList());
+	public String finalHtml(ShopList list, User owner, User viewer) {
+		ShopList left = list.left();
+		return header(list, owner, viewer)
+				+ (left.groups().isEmpty() ? "" : "<p>осталось:</p>")
+				+ groupsHtml(left, item -> "<p>" + TO_BUY + escapeHtml(item.name()) + "</p>");
 	}
 
-	public String text(InlineKeyboardMarkup keyboard, User owner, User viewer) {
-		int bought = names(keyboard, RETURN).size();
-		int total = bought + names(keyboard, BUY).size();
-		String progress;
-		if (total == 0) {
-			progress = "открытых задач нет, покупать нечего";
-		} else if (bought == total) {
-			progress = "всё куплено 🎉";
-		} else {
-			progress = "куплено %d из %d".formatted(bought, total);
+	/**
+	 * Обратное к {@link #html}: восстанавливает список из сообщения, которое прислал Telegram.
+	 */
+	public static ShopList parse(RichMessage message) {
+		List<Group> groups = new ArrayList<>();
+		String notice = null;
+		for (RichBlock block : message.getBlocks()) {
+			switch (block) {
+				case RichBlockSectionHeading heading -> groups.add(new Group(plain(heading.getText()), new ArrayList<>()));
+				case RichBlockButtons buttons when !groups.isEmpty() ->
+						buttons.getButtons().forEach(b -> groups.getLast().items().add(item(b)));
+				case RichBlockFooter footer -> notice = plain(footer.getText());
+				default -> { // заголовок с прогрессом собирается заново
+				}
+			}
 		}
-		return title(owner, viewer) + "\n" + progress;
+		return new ShopList(groups.stream().filter(g -> !g.items().isEmpty()).toList(), notice);
 	}
 
-	public String finalText(InlineKeyboardMarkup keyboard, User owner, User viewer) {
-		List<String> left = names(keyboard, BUY);
-		String text = text(keyboard, owner, viewer);
-		return left.isEmpty()
-				? text
-				: text + "\n\nосталось:\n" + left.stream().map(n -> " - " + n).collect(Collectors.joining("\n"));
+	public InlineKeyboardMarkup listKeyboard(User owner) {
+		return new InlineKeyboardMarkup(List.of(new InlineKeyboardRow(
+				button("🔄 обновить", data(owner.userId(), REFRESH)),
+				button("🏁 готово", data(owner.userId(), DONE)))));
 	}
 
 	public InlineKeyboardMarkup ownersKeyboard(List<User> owners) {
@@ -111,70 +130,71 @@ public class ShopService {
 		return button("🛒 в магазин", data(ownerId, OPEN));
 	}
 
-	private static InlineKeyboardMarkup keyboard(long ownerId, ProjectDto project) {
-		List<InlineKeyboardRow> rows = new ArrayList<>();
-		int buttons = 0;
-		int hidden = 0;
-		for (Group group : groups(project)) {
-			// заголовок без единого товара не нужен
-			int free = Math.max(0, MAX_BUTTONS - buttons - 1);
-			List<TaskResponse> shown = group.tasks().stream().limit(free).toList();
-			hidden += group.tasks().size() - shown.size();
-			if (shown.isEmpty()) continue;
-
-			rows.add(new InlineKeyboardRow(button("— " + cut(group.name()) + " —", data(ownerId, NOTHING))));
-			addTasks(rows, shown, ownerId);
-			buttons += shown.size() + 1;
-		}
-		if (hidden > 0) {
-			rows.add(new InlineKeyboardRow(button("ещё %d, появятся после «обновить»".formatted(hidden),
-					data(ownerId, NOTHING))));
-		}
-		rows.add(new InlineKeyboardRow(
-				button("🔄 обновить", data(ownerId, REFRESH)),
-				button("🏁 готово", data(ownerId, DONE))));
-		return new InlineKeyboardMarkup(rows);
-	}
-
-	private static List<Group> groups(ProjectDto project) {
+	private static ShopList shopList(ProjectDto project) {
 		List<Group> groups = new ArrayList<>();
-		groups.add(new Group("без категории", project.getTasksWithoutSection()));
+		addGroup(groups, "Без категории", project.getTasksWithoutSection());
 		for (SectionDto section : project.getSections()) {
-			groups.add(new Group(section.getSection().getName(), section.getTasks()));
+			addGroup(groups, section.getSection().getName(), section.getTasks());
 		}
-		return groups;
-	}
-
-	private static void addTasks(List<InlineKeyboardRow> rows, List<TaskResponse> tasks, long ownerId) {
-		InlineKeyboardRow halfRow = null; // ряд, где есть место для ещё одного короткого названия
-		for (TaskResponse task : tasks) {
-			InlineKeyboardButton button = button(TO_BUY + cut(task.getContent()), data(ownerId, BUY, task.getId()));
-			boolean isShort = task.getContent().length() <= SHORT_NAME_LENGTH;
-			if (isShort && halfRow != null) {
-				halfRow.add(button);
-				halfRow = null;
-			} else {
-				InlineKeyboardRow row = new InlineKeyboardRow(button);
-				rows.add(row);
-				halfRow = isShort ? row : null;
-			}
+		int free = MAX_TASKS;
+		int hidden = 0;
+		List<Group> shown = new ArrayList<>();
+		for (Group group : groups) {
+			List<Item> items = group.items().stream().limit(free).toList();
+			free -= items.size();
+			hidden += group.items().size() - items.size();
+			if (!items.isEmpty()) shown.add(new Group(group.name(), items));
 		}
+		return new ShopList(shown, hidden == 0 ? null : "ещё %d, появятся после «обновить»".formatted(hidden));
 	}
 
-	private static List<String> names(InlineKeyboardMarkup keyboard, String action) {
-		return keyboard.getKeyboard().stream()
-				.flatMap(List::stream)
-				.filter(b -> b.getCallbackData().contains(":" + action + ":"))
-				.map(ShopService::name)
-				.toList();
+	private static void addGroup(List<Group> groups, String name, List<TaskResponse> tasks) {
+		groups.add(new Group(capitalize(cut(name)), tasks.stream()
+				.map(t -> new Item(t.getId(), cut(t.getContent()), false))
+				.toList()));
 	}
 
-	private static String name(InlineKeyboardButton button) {
-		return button.getText().substring(TO_BUY.length()); // обе отметки одной длины
+	private static String header(ShopList list, User owner, User viewer) {
+		String title = owner.userId().equals(viewer.userId()) ? "" : ": " + getName(owner);
+		String progress;
+		if (list.total() == 0) {
+			progress = "открытых задач нет, покупать нечего";
+		} else if (list.bought() == list.total()) {
+			progress = "всё куплено 🎉";
+		} else {
+			progress = "куплено %d из %d".formatted(list.bought(), list.total());
+		}
+		return "<h3>🛒 Список покупок" + escapeHtml(title) + "</h3><p>" + progress + "</p>";
 	}
 
-	private static String title(User owner, User viewer) {
-		return owner.userId().equals(viewer.userId()) ? "🛒 список покупок" : "🛒 список покупок: " + getName(owner);
+	private static String groupsHtml(ShopList list, Function<Item, String> itemHtml) {
+		return list.groups().stream()
+				.map(g -> "<h4>" + escapeHtml(g.name()) + "</h4>"
+						+ g.items().stream().map(itemHtml).collect(Collectors.joining()))
+				.collect(Collectors.joining());
+	}
+
+	private static String taskButton(long ownerId, Item item) {
+		return "<tg-button-row align=\"left\"><tg-button type=\"callback_data\" style=\"link\" data=\"%s\">%s</tg-button></tg-button-row>"
+				.formatted(data(ownerId, item.bought() ? RETURN : BUY, item.taskId()),
+						(item.bought() ? BOUGHT : TO_BUY) + escapeHtml(item.name()));
+	}
+
+	private static Item item(RichMessageButton button) {
+		String[] parts = button.getCallbackData().split(":"); // shop:владелец:действие:задача
+		return new Item(parts[3], plain(button.getText()).substring(TO_BUY.length()), parts[2].equals(RETURN)); // обе отметки одной длины
+	}
+
+	private static String plain(RichText text) {
+		return switch (text) {
+			case RichTextPlain p -> p.getText();
+			case RichTextConcat c -> c.getTexts().stream().map(ShopService::plain).collect(Collectors.joining());
+			default -> "";
+		};
+	}
+
+	private static String capitalize(String name) {
+		return name.isEmpty() ? name : name.substring(0, 1).toUpperCase() + name.substring(1);
 	}
 
 	private static String cut(String name) {
@@ -187,9 +207,6 @@ public class ShopService {
 
 	private static InlineKeyboardButton button(String text, String data) {
 		return InlineKeyboardButton.builder().text(text).callbackData(data).build();
-	}
-
-	private record Group(String name, List<TaskResponse> tasks) {
 	}
 
 }

@@ -9,13 +9,13 @@ import org.baylist.db.entity.User;
 import org.baylist.dto.telegram.Callbacks;
 import org.baylist.dto.telegram.ChatValue;
 import org.baylist.dto.telegram.Commands;
+import org.baylist.dto.telegram.ShopList;
 import org.baylist.exception.TodoistApiException;
 import org.baylist.service.ShopService;
 import org.baylist.service.TodoistService;
 import org.baylist.telegram.handler.config.DialogHandler;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
-import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -43,7 +43,7 @@ public class ShopHandler implements DialogHandler {
 	TodoistService todoistService;
 	/**
 	 * Что сейчас показано в сообщениях. При быстрых нажатиях Telegram присылает вместе с кнопкой
-	 * клавиатуру, в которой ещё нет предыдущих галочек, и без этой памяти они бы слетали.
+	 * список, в котором ещё нет предыдущих галочек, и без этой памяти они бы слетали.
 	 */
 	Map<MessageKey, Shown> shownLists = new ConcurrentHashMap<>();
 
@@ -118,59 +118,49 @@ public class ShopHandler implements DialogHandler {
 	}
 
 	private void open(ChatValue chatValue, User owner) {
-		InlineKeyboardMarkup keyboard = shopService.load(owner);
-		if (keyboard == null) {
-			chatValue.setReplyText(NO_PROJECT);
-			return;
-		}
-		chatValue.setReplyText(shopService.text(keyboard, owner, chatValue.getUser()));
-		chatValue.setReplyKeyboard(keyboard);
+		shopService.load(owner).ifPresentOrElse(
+				list -> chatValue.setReplyRich(shopService.html(list, owner, chatValue.getUser()),
+						shopService.listKeyboard(owner)),
+				() -> chatValue.setReplyText(NO_PROJECT));
 	}
 
 	private void mark(ChatValue chatValue, User owner, String taskId, boolean bought) {
 		shopService.setBought(owner, taskId, bought, chatValue.getChatId());
-		Optional<InlineKeyboardMarkup> shown = shown(chatValue);
-		if (shown.isPresent()) {
-			show(chatValue, owner, shopService.mark(shown.get(), owner.userId(), taskId, bought));
-		} else {
-			refresh(chatValue, owner);
-		}
+		shown(chatValue).ifPresentOrElse(
+				list -> show(chatValue, owner, list.mark(taskId, bought)),
+				() -> refresh(chatValue, owner));
 	}
 
 	private void refresh(ChatValue chatValue, User owner) {
-		InlineKeyboardMarkup keyboard = shopService.load(owner);
-		if (keyboard == null) {
-			chatValue.setEditText(NO_PROJECT);
-			return;
-		}
-		show(chatValue, owner, keyboard);
+		shopService.load(owner).ifPresentOrElse(
+				list -> show(chatValue, owner, list),
+				() -> chatValue.setEditText(NO_PROJECT));
 	}
 
 	private void done(ChatValue chatValue, User owner) {
-		InlineKeyboardMarkup keyboard = shown(chatValue).orElseGet(() -> shopService.load(owner));
-		chatValue.setEditText(keyboard == null
-				? NO_PROJECT
-				: shopService.finalText(keyboard, owner, chatValue.getUser()));
+		shown(chatValue).or(() -> shopService.load(owner)).ifPresentOrElse(
+				list -> chatValue.setEditRich(shopService.finalHtml(list, owner, chatValue.getUser()), null),
+				() -> chatValue.setEditText(NO_PROJECT));
 		shownLists.remove(key(chatValue));
 		shopService.finish(owner);
 	}
 
-	private void show(ChatValue chatValue, User owner, InlineKeyboardMarkup keyboard) {
+	private void show(ChatValue chatValue, User owner, ShopList list) {
 		Instant expired = Instant.now().minus(SHOWN_TTL);
 		shownLists.values().removeIf(s -> s.updated().isBefore(expired));
-		shownLists.put(key(chatValue), new Shown(keyboard, Instant.now()));
-		chatValue.setEditText(shopService.text(keyboard, owner, chatValue.getUser()));
-		chatValue.setEditReplyKeyboard(keyboard);
+		shownLists.put(key(chatValue), new Shown(list, Instant.now()));
+		chatValue.setEditRich(shopService.html(list, owner, chatValue.getUser()), shopService.listKeyboard(owner));
 	}
 
 	// после перезапуска бота память пуста, тогда список берётся из самого сообщения
-	private Optional<InlineKeyboardMarkup> shown(ChatValue chatValue) {
+	private Optional<ShopList> shown(ChatValue chatValue) {
 		Shown shown = shownLists.get(key(chatValue));
-		if (shown != null) return Optional.of(shown.keyboard());
+		if (shown != null) return Optional.of(shown.list());
 
+		// у старых сообщений Telegram не присылает содержимое, а списки старого вида были обычным текстом
 		return chatValue.getUpdate().getCallbackQuery().getMessage() instanceof Message message
-				? Optional.ofNullable(message.getReplyMarkup())
-				: Optional.empty(); // у старых сообщений Telegram не присылает содержимое
+				? Optional.ofNullable(message.getRichMessage()).map(ShopService::parse)
+				: Optional.empty();
 	}
 
 	private static MessageKey key(ChatValue chatValue) {
@@ -181,7 +171,7 @@ public class ShopHandler implements DialogHandler {
 	private record MessageKey(long chatId, int messageId) {
 	}
 
-	private record Shown(InlineKeyboardMarkup keyboard, Instant updated) {
+	private record Shown(ShopList list, Instant updated) {
 	}
 
 }

@@ -17,6 +17,16 @@ public class Util {
 				.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
 	}
 
+	/**
+	 * Rich Message обычным текстом: каждый блок с новой строки.
+	 */
+	public static String richToText(String html) {
+		return removeHtml(html
+				.replaceAll("<h[1-6]>", "\n")
+				.replaceAll("</(h[1-6]|p|footer|tg-button-row)>", "\n")
+				.replaceAll("</?tg-[^>]*>", "")).strip();
+	}
+
 	public static String getName(User user) {
 		if (user.lastName() != null) {
 			return user.firstName() + " " + user.lastName();
