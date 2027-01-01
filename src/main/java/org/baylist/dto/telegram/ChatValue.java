@@ -32,6 +32,8 @@ public class ChatValue {
 	private State state;
 
 	private String callbackAnswer; // всплывающее сообщение в ответ на нажатие кнопки
+	private String callbackToast; // то же, но исчезает само и ничего не загораживает
+	private boolean editAfterTaps; // править сообщение, только когда нажатия в нём прекратятся
 	private boolean silent; // нажатие ничего не меняет, и отвечать на него не нужно
 	private Runnable afterReply; // что сделать, когда ответ уже отправлен
 

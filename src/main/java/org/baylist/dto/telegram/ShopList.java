@@ -1,6 +1,7 @@
 package org.baylist.dto.telegram;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -34,6 +35,10 @@ public record ShopList(List<Group> groups, String notice) {
 
 	public long bought() {
 		return items().filter(Item::bought).count();
+	}
+
+	public Optional<Item> find(String taskId) {
+		return items().filter(i -> i.taskId().equals(taskId)).findAny();
 	}
 
 	private Stream<Item> items() {

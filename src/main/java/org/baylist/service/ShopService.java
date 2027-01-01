@@ -55,7 +55,8 @@ public class ShopService {
 	static final int MAX_NAME_LENGTH = 40;
 
 	private static final String TO_BUY = "○ ";
-	private static final String BOUGHT = "✓ ";
+	private static final String BOUGHT = "✅ ";
+	private static final String STRIKE = "\u0336"; // теги в тексте кнопки запрещены, поэтому зачёркивает сам символ
 
 	TodoistService todoistService;
 	MarksBuffer marksBuffer;
@@ -83,6 +84,13 @@ public class ShopService {
 		return header(list, owner, viewer)
 				+ groupsHtml(list, item -> taskButton(owner.userId(), item))
 				+ (list.notice() == null ? "" : "<footer>" + escapeHtml(list.notice()) + "</footer>");
+	}
+
+	public String toast(ShopList list, String taskId) {
+		return list.find(taskId)
+				.map(i -> (i.bought() ? BOUGHT : "вернул в список: ") + i.name()
+						+ " · куплено %d из %d".formatted(list.bought(), list.total()))
+				.orElse(null);
 	}
 
 	/**
@@ -169,7 +177,7 @@ public class ShopService {
 
 	private static String groupsHtml(ShopList list, Function<Item, String> itemHtml) {
 		return list.groups().stream()
-				.map(g -> "<h4>" + escapeHtml(g.name()) + "</h4>"
+				.map(g -> "<hr/><h4>" + escapeHtml(g.name()) + "</h4>"
 						+ g.items().stream().map(itemHtml).collect(Collectors.joining()))
 				.collect(Collectors.joining());
 	}
@@ -177,12 +185,13 @@ public class ShopService {
 	private static String taskButton(long ownerId, Item item) {
 		return "<tg-button-row align=\"left\"><tg-button type=\"callback_data\" style=\"link\" data=\"%s\">%s</tg-button></tg-button-row>"
 				.formatted(data(ownerId, item.bought() ? RETURN : BUY, item.taskId()),
-						(item.bought() ? BOUGHT : TO_BUY) + escapeHtml(item.name()));
+						escapeHtml(item.bought() ? BOUGHT + strike(item.name()) : TO_BUY + item.name()));
 	}
 
 	private static Item item(RichMessageButton button) {
 		String[] parts = button.getCallbackData().split(":"); // shop:владелец:действие:задача
-		return new Item(parts[3], plain(button.getText()).substring(TO_BUY.length()), parts[2].equals(RETURN)); // обе отметки одной длины
+		return new Item(parts[3], plain(button.getText()).substring(TO_BUY.length()).replace(STRIKE, ""), // обе отметки одной длины
+				parts[2].equals(RETURN));
 	}
 
 	private static String plain(RichText text) {
@@ -191,6 +200,13 @@ public class ShopService {
 			case RichTextConcat c -> c.getTexts().stream().map(ShopService::plain).collect(Collectors.joining());
 			default -> "";
 		};
+	}
+
+	// эмодзи и составные символы не трогаем: от лишнего знака внутри они распадаются
+	private static String strike(String name) {
+		return name.codePoints()
+				.mapToObj(c -> Character.toString(c) + (Character.isLetterOrDigit(c) || c < 128 ? STRIKE : ""))
+				.collect(Collectors.joining());
 	}
 
 	private static String capitalize(String name) {

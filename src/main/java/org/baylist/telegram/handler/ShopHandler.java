@@ -127,7 +127,12 @@ public class ShopHandler implements DialogHandler {
 	private void mark(ChatValue chatValue, User owner, String taskId, boolean bought) {
 		shopService.setBought(owner, taskId, bought, chatValue.getChatId());
 		shown(chatValue).ifPresentOrElse(
-				list -> show(chatValue, owner, list.mark(taskId, bought)),
+				list -> {
+					ShopList marked = list.mark(taskId, bought);
+					show(chatValue, owner, marked);
+					chatValue.setEditAfterTaps(true);
+					chatValue.setCallbackToast(shopService.toast(marked, taskId)); // видно сразу, ещё до правки списка
+				},
 				() -> refresh(chatValue, owner));
 	}
 

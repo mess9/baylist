@@ -1,6 +1,7 @@
 package org.baylist.telegram;
 
 import feign.FeignException;
+import jakarta.annotation.PreDestroy;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,7 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 
+import java.time.Duration;
 import java.util.Map;
 
 import static org.baylist.util.Util.removeHtml;
@@ -43,6 +45,7 @@ import static org.baylist.util.log.TgLog.outputLog;
 public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateConsumer {
 
 	private static final int MAX_MESSAGE_LENGTH = 4096; // ограничение Telegram
+	static final Duration TAPS_PAUSE = Duration.ofMillis(700); // дольше промежутка между быстрыми нажатиями
 
 	String TOKEN_TG = System.getenv("TOKEN_TG");
 	UserService userService;
@@ -52,6 +55,7 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 	Map<State, DialogHandler> stateHandlers;
 	SuggestionHandler suggestionHandler;
 	ShopHandler shopHandler;
+	DelayedEdits delayedEdits = new DelayedEdits(TAPS_PAUSE, this::sendEdit);
 
 
 	public Bot(UserService userService,
@@ -124,6 +128,11 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		commandChecker.setCommandList(telegramClient);
 	}
 
+	@PreDestroy
+	public void sendDelayedEdits() {
+		delayedEdits.close();
+	}
+
 	private DialogHandler chooseHandler(ChatValue chatValue) {
 		if (SuggestionHandler.isSuggestion(chatValue)) return suggestionHandler;
 		if (ShopHandler.isShop(chatValue)) return shopHandler;
@@ -133,11 +142,12 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 	// без этого ответа Telegram ещё долго показывает на нажатой кнопке загрузку
 	private void answerCallback(ChatValue chatValue) {
 		if (!chatValue.isCallback()) return;
+		String alert = chatValue.getCallbackAnswer();
 		try {
 			telegramClient.execute(AnswerCallbackQuery.builder()
 					.callbackQueryId(chatValue.getUpdate().getCallbackQuery().getId())
-					.text(chatValue.getCallbackAnswer())
-					.showAlert(chatValue.getCallbackAnswer() != null)
+					.text(alert != null ? alert : chatValue.getCallbackToast())
+					.showAlert(alert != null)
 					.build());
 		} catch (TelegramApiException e) {
 			log.warn("не удалось ответить на нажатие кнопки: {}", e.getMessage());
@@ -176,6 +186,8 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		chatValue.setRichMessage(null);
 		chatValue.setForwardMessage(null);
 		chatValue.setCallbackAnswer(null);
+		chatValue.setCallbackToast(null);
+		chatValue.setEditAfterTaps(false);
 		chatValue.setAfterReply(null);
 		chatValue.getMessage().setReplyMarkup(null);
 		chatValue.getMessage().setParseMode(null);
@@ -193,7 +205,11 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 
 		try {
 			if (chatValue.getEditMessage() != null) {
-				sendEdit(chatValue.getEditMessage());
+				if (chatValue.isEditAfterTaps()) {
+					delayedEdits.later(chatValue.getEditMessage());
+				} else {
+					delayedEdits.now(chatValue.getEditMessage());
+				}
 			} else if (chatValue.getRichMessage() != null) {
 				sendRich(chatValue.getRichMessage());
 			} else if (!chatValue.isCallback() || !chatValue.getMessage().getText().isEmpty()) { // на кнопку можно ответить и без сообщения
@@ -207,7 +223,15 @@ public class Bot implements SpringLongPollingBot, LongPollingSingleThreadUpdateC
 		}
 	}
 
-	private void sendEdit(EditMessageText edit) throws TelegramApiException {
+	private void sendEdit(EditMessageText edit) {
+		try {
+			tryEdit(edit);
+		} catch (TelegramApiException e) {
+			log.error("не удалось изменить сообщение", e);
+		}
+	}
+
+	private void tryEdit(EditMessageText edit) throws TelegramApiException {
 		try {
 			telegramClient.execute(outputLog(edit));
 		} catch (TelegramApiRequestException e) {

@@ -22,6 +22,7 @@ public class Util {
 	 */
 	public static String richToText(String html) {
 		return removeHtml(html
+				.replace("<hr/>", "")
 				.replaceAll("<h[1-6]>", "\n")
 				.replaceAll("</(h[1-6]|p|footer|tg-button-row)>", "\n")
 				.replaceAll("</?tg-[^>]*>", "")).strip();

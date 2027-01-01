@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -89,9 +90,9 @@ class ShopTest {
 	void tapMarksTaskAndSecondTapReturnsIt() {
 		String bought = html(press(open(), "○ молоко"));
 		verify(buffer).add(ME, "t2", true, 5L);
-		assertThat(bought).contains("куплено 1 из 4", "✓ молоко");
+		assertThat(bought).contains("куплено 1 из 4", bought("молоко"));
 
-		String returned = html(press(bought, "✓ молоко"));
+		String returned = html(press(bought, bought("молоко")));
 		verify(buffer).add(ME, "t2", false, 5L);
 		assertThat(returned).contains("куплено 0 из 4", "○ молоко");
 	}
@@ -102,7 +103,64 @@ class ShopTest {
 		String stale = open();
 		press(stale, "○ молоко");
 
-		assertThat(html(press(stale, "○ сыр"))).contains("куплено 2 из 4", "✓ молоко", "✓ сыр");
+		assertThat(html(press(stale, "○ сыр"))).contains("куплено 2 из 4", bought("молоко"), bought("сыр"));
+	}
+
+	@Test
+	void tapIsConfirmedAtOnceWhileListWaits() {
+		ChatValue tap = press(open(), "○ молоко");
+		assertThat(tap.getCallbackToast()).isEqualTo("✅ молоко · куплено 1 из 4");
+		assertThat(tap.isEditAfterTaps()).isTrue();
+
+		ChatValue back = press(html(tap), bought("молоко"));
+		assertThat(back.getCallbackToast()).isEqualTo("вернул в список: молоко · куплено 0 из 4");
+		assertThat(press(html(tap), "🔄 обновить").isEditAfterTaps()).isFalse();
+		assertThat(press(html(tap), "🏁 готово").isEditAfterTaps()).isFalse();
+	}
+
+	// пока Telegram показывает анимацию правки, следующие нажатия пропадают
+	@Test
+	void fastTapsCauseSingleEdit() throws Exception {
+		TelegramClient telegram = mock(TelegramClient.class);
+		Bot bot = bot(telegram);
+		String list = open();
+		tap(bot, list, "○ молоко");
+		tap(bot, list, "○ сыр");
+		tap(bot, list, "○ батарейки");
+		verify(telegram, never()).execute(any(EditMessageText.class));
+
+		bot.sendDelayedEdits();
+
+		ArgumentCaptor<EditMessageText> edit = ArgumentCaptor.forClass(EditMessageText.class);
+		verify(telegram).execute(edit.capture());
+		assertThat(edit.getValue().getRichMessage().getHtml()).contains("куплено 3 из 4");
+	}
+
+	@Test
+	void finishCancelsWaitingEdit() throws Exception {
+		TelegramClient telegram = mock(TelegramClient.class);
+		Bot bot = bot(telegram);
+		String list = open();
+		tap(bot, list, "○ молоко");
+		tap(bot, list, "🏁 готово");
+
+		bot.sendDelayedEdits();
+
+		ArgumentCaptor<EditMessageText> edit = ArgumentCaptor.forClass(EditMessageText.class);
+		verify(telegram).execute(edit.capture());
+		assertThat(edit.getValue().getRichMessage().getHtml()).contains("куплено 1 из 4", "осталось:");
+	}
+
+	@Test
+	void categoriesAreSeparatedAndEmojiIsNotBroken() {
+		when(todoist.getBuylistProjectDto(any())).thenReturn(project(task("t1", "чай 👨‍👩‍👧 & ёж", null), task("t2", "сыр", "s1")));
+		String list = open();
+		assertThat(list).contains("<hr/><h4>Без категории</h4>", "<hr/><h4>Молочка</h4>");
+
+		String bought = html(press(list, "○ чай 👨‍👩‍👧 &amp; ёж"));
+		assertThat(bought).contains("👨‍👩‍👧");
+		handler = new ShopHandler(service, todoist);
+		assertThat(html(handle(received("shop:1:return:t1", bought), ME))).isEqualTo(list);
 	}
 
 	@Test
@@ -111,7 +169,7 @@ class ShopTest {
 		handler = new ShopHandler(service, todoist);
 
 		assertThat(html(press(shown, "○ сыр")))
-				.isEqualTo(shown.replace("куплено 1", "куплено 2").replace("buy:t3", "return:t3").replace("○ сыр", "✓ сыр"));
+				.isEqualTo(shown.replace("куплено 1", "куплено 2").replace("buy:t3", "return:t3").replace("○ сыр", bought("сыр")));
 	}
 
 	// такие списки ещё висят в чатах: обычный текст и кнопки под ним
@@ -243,16 +301,10 @@ class ShopTest {
 		TelegramClient telegram = mock(TelegramClient.class);
 		when(telegram.execute(any(SendRichMessage.class))).thenThrow(new TelegramApiRequestException("Error",
 				ApiResponse.builder().ok(false).errorCode(400).errorDescription("Bad Request").build()));
-		UserService userService = mock(UserService.class);
-		doAnswer(i -> {
-			i.<ChatValue>getArgument(0).setUser(ME);
-			return null;
-		}).when(userService).checkUser(any());
 		Update update = new Update();
 		update.setCallbackQuery(query("shop:1:open"));
 
-		new Bot(userService, mock(CommandChecker.class), mock(MenuService.class), Map.of(),
-				mock(SuggestionHandler.class), handler, telegram).consume(update);
+		bot(telegram).consume(update);
 
 		ArgumentCaptor<SendMessage> sent = ArgumentCaptor.forClass(SendMessage.class);
 		verify(telegram).execute(sent.capture());
@@ -267,6 +319,27 @@ class ShopTest {
 		EditMessageText edit = press(open(), "○ молоко").getEditMessage();
 		edit.validate();
 		assertThat(JSON.writeValueAsString(edit)).contains("\"rich_message\":{\"html\":").doesNotContain("\"text\":null");
+	}
+
+	private Bot bot(TelegramClient telegram) {
+		UserService userService = mock(UserService.class);
+		doAnswer(i -> {
+			i.<ChatValue>getArgument(0).setUser(ME);
+			return null;
+		}).when(userService).checkUser(any());
+		return new Bot(userService, mock(CommandChecker.class), mock(MenuService.class), Map.of(),
+				mock(SuggestionHandler.class), handler, telegram);
+	}
+
+	private void tap(Bot bot, String html, String button) {
+		Update update = new Update();
+		update.setCallbackQuery(received(data(html, button), html));
+		bot.consume(update);
+	}
+
+	// так купленное выглядит в списке
+	private static String bought(String name) {
+		return "✅ " + name.chars().mapToObj(c -> (char) c + "\u0336").collect(Collectors.joining());
 	}
 
 	private ChatValue command() {
@@ -288,11 +361,14 @@ class ShopTest {
 	}
 
 	private ChatValue press(String html, String button) {
-		String data = Stream.concat(BUTTON.matcher(html).results().map(b -> List.of(b.group(2), b.group(1))),
+		return handle(received(data(html, button), html), ME);
+	}
+
+	private String data(String html, String button) {
+		return Stream.concat(BUTTON.matcher(html).results().map(b -> List.of(b.group(2), b.group(1))),
 						service.listKeyboard(ME).getKeyboard().stream().flatMap(List::stream)
 								.map(b -> List.of(b.getText(), b.getCallbackData())))
 				.filter(b -> b.getFirst().equals(button)).findFirst().orElseThrow().getLast();
-		return handle(received(data, html), ME);
 	}
 
 	// нажатие проходит тот же путь, что и настоящее: JSON от Telegram, который разбирает библиотека.
@@ -305,10 +381,11 @@ class ShopTest {
 		ObjectNode message = query.putObject("message").put("message_id", 7).put("date", 1);
 		message.putObject("chat").put("id", 5).put("type", "private");
 		ArrayNode blocks = message.putObject("rich_message").putArray("blocks");
-		Pattern.compile("<(h3|h4|p|footer|tg-button-row)[^>]*>(.*?)</\\1>").matcher(html).results().forEach(m -> {
+		Pattern.compile("<(h3|h4|p|footer|tg-button-row|hr)(?:/|[^>]*>(.*?)</\\1)>").matcher(html).results().forEach(m -> {
 			ObjectNode block = blocks.addObject();
 			switch (m.group(1)) {
 				case "p" -> block.put("type", "paragraph").put("text", unescape(m.group(2)));
+				case "hr" -> block.put("type", "divider");
 				case "footer" -> block.put("type", "footer").put("text", unescape(m.group(2)));
 				case "tg-button-row" -> {
 					Matcher button = BUTTON.matcher(m.group(2));
