@@ -59,20 +59,20 @@ class CaseInsensitiveTasksTest {
 	}
 
 	@Test
-	void sameTaskInDifferentCaseIsOneTask() {
+	void tasksAreInLowerCaseWithoutDuplicates() {
 		Map<String, Set<String>> parsed = dictionary.parseInputWithDict(
 				List.of("Молоко", "МОЛОКО", "молоко", "Гвозди", "гвозди"), 1L);
 
-		assertThat(parsed.get("еда")).containsExactly("Молоко");
-		assertThat(parsed.get("other")).containsExactly("Гвозди");
+		assertThat(parsed.get("еда")).containsExactly("молоко");
+		assertThat(parsed.get("other")).containsExactly("гвозди");
 	}
 
 	@Test
 	void existingTasksAreNotAddedAgain() {
-		assertThat(submit("ХЛЕБ", "Молоко", "ГВОЗДИ", "Клей")).containsExactlyInAnyOrder("Молоко", "Клей");
+		assertThat(submit("ХЛЕБ", "Молоко", "ГВОЗДИ", "Клей")).containsExactlyInAnyOrder("молоко", "клей");
 
 		verify(api).createTask(any(), eq(
-				TaskRequest.builder().content("Молоко").projectId("p").sectionId("s").build()));
+				TaskRequest.builder().content("молоко").projectId("p").sectionId("s").build()));
 		verify(api, never()).createSection(any(), any());
 	}
 

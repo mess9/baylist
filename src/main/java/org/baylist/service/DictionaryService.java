@@ -79,7 +79,7 @@ public class DictionaryService {
 		Map<String, Set<String>> buyList = new HashMap<>();
 		List<String> cleaned = input == null ? List.of() : input.stream()
 				.filter(Objects::nonNull)
-				.map(String::trim)
+				.map(DictionaryService::normalize)
 				.filter(s -> !s.isBlank())
 				.toList();
 		if (dict != null) {

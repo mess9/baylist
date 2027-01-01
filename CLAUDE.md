@@ -58,7 +58,7 @@ Escape user text (tasks, categories, names) with `Util.escapeHtml` in HTML repli
 `DefaultHandler` → `TodoistService.sendTasksToTodoist`:
 1. `syncBuyListData` fetches the projects, sections and tasks of the Todoist project named `buylist` (case-insensitive). It mirrors the tasks into the `tasks` table (`TaskService.syncTasks`) and stores the snapshot in the in-memory `todoistStateMap`.
 2. `DictionaryService.splitInputTasks` splits the input on newlines. `parseInputWithDict` then assigns each line to a category by **exact, case-insensitive match** against the variants in that category. Lines that match nothing go to `UNKNOWN_CATEGORY` (`"other"`).
-3. Categories map to Todoist sections. Missing sections are created, and tasks already in the project are not added again. Section and task names are compared ignoring case, and a task keeps the spelling the user typed. Dictionary categories and variants are stored in lower case (`DictionaryService.normalize`).
+3. Categories map to Todoist sections. Missing sections are created, and tasks already in the project are not added again. Section and task names are compared ignoring case, and new tasks are added in lower case, however the user typed them. Dictionary categories and variants are stored in lower case (`DictionaryService.normalize`).
 4. When a dictionary variant is added later, `changeCategoryForExistTasks` moves existing tasks into the matching section.
 
 ### Category suggestions (`service/suggestion`)
