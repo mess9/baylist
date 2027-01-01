@@ -3,7 +3,6 @@ package org.baylist.service;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.baylist.api.TodoistFeignClient;
 import org.baylist.db.entity.User;
 import org.baylist.dto.telegram.Callbacks;
 import org.baylist.dto.todoist.ProjectDto;
@@ -44,7 +43,7 @@ public class ShopService {
 	private static final String BOUGHT = "✅ ";
 
 	TodoistService todoistService;
-	TodoistFeignClient todoistApi;
+	MarksBuffer marksBuffer;
 
 	/**
 	 * @return null, если в Todoist нет проекта со списком покупок
@@ -54,12 +53,15 @@ public class ShopService {
 		return project.getProject() == null ? null : keyboard(owner.userId(), project);
 	}
 
-	public void buy(User owner, String taskId) {
-		todoistApi.closeTask(owner.bearerToken(), taskId);
+	/**
+	 * Галочка попадёт в Todoist чуть позже, вместе с остальными.
+	 */
+	public void setBought(User owner, String taskId, boolean bought, long chatId) {
+		marksBuffer.add(owner, taskId, bought, chatId);
 	}
 
-	public void returnBack(User owner, String taskId) {
-		todoistApi.reopenTask(owner.bearerToken(), taskId);
+	public void finish(User owner) {
+		marksBuffer.sendSoon(owner);
 	}
 
 	/**

@@ -1,6 +1,5 @@
 package org.baylist.tests.unit;
 
-import org.baylist.api.TodoistFeignClient;
 import org.baylist.db.entity.User;
 import org.baylist.dto.telegram.ChatValue;
 import org.baylist.dto.telegram.State;
@@ -10,6 +9,7 @@ import org.baylist.dto.todoist.api.Project;
 import org.baylist.dto.todoist.api.Section;
 import org.baylist.dto.todoist.api.TaskResponse;
 import org.baylist.exception.TodoistApiException;
+import org.baylist.service.MarksBuffer;
 import org.baylist.service.MenuService;
 import org.baylist.service.ShopService;
 import org.baylist.service.TodoistService;
@@ -39,7 +39,6 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -52,9 +51,9 @@ class ShopTest {
 	private static final User ME = new User(1L, "Я", null, "token", null, null, false);
 	private static final User FRIEND = new User(2L, "Друг", null, "token2", null, null, false);
 
-	private final TodoistFeignClient api = mock(TodoistFeignClient.class);
+	private final MarksBuffer buffer = mock(MarksBuffer.class);
 	private final TodoistService todoist = mock(TodoistService.class);
-	private final ShopService service = new ShopService(todoist, api);
+	private final ShopService service = new ShopService(todoist, buffer);
 	private ShopHandler handler = new ShopHandler(service, todoist);
 
 	ShopTest() {
@@ -76,13 +75,13 @@ class ShopTest {
 	}
 
 	@Test
-	void tapClosesTaskAndSecondTapReturnsIt() {
+	void tapMarksTaskAndSecondTapReturnsIt() {
 		EditMessageText bought = press(open(), "⬜ молоко").getEditMessage();
-		verify(api).closeTask("Bearer token", "t2");
+		verify(buffer).add(ME, "t2", true, 5L);
 		assertThat(bought.getText()).contains("куплено 1 из 4");
 
 		EditMessageText returned = press(bought.getReplyMarkup(), "✅ молоко").getEditMessage();
-		verify(api).reopenTask("Bearer token", "t2");
+		verify(buffer).add(ME, "t2", false, 5L);
 		assertThat(returned.getText()).contains("куплено 0 из 4");
 		assertThat(texts(returned.getReplyMarkup())).contains("⬜ молоко");
 	}
@@ -107,9 +106,10 @@ class ShopTest {
 	}
 
 	@Test
-	void todoistErrorDoesNotMark() {
-		doThrow(new TodoistApiException("нет")).when(api).closeTask(any(), any());
-		ChatValue chatValue = press(open(), "⬜ молоко");
+	void todoistErrorOnRefreshIsReported() {
+		InlineKeyboardMarkup markup = open();
+		when(todoist.getBuylistProjectDto(any())).thenThrow(new TodoistApiException("нет"));
+		ChatValue chatValue = press(markup, "🔄 обновить");
 
 		assertThat(chatValue.getEditMessage()).isNull();
 		assertThat(chatValue.getCallbackAnswer()).contains("Todoist не выполнил запрос");
@@ -122,6 +122,7 @@ class ShopTest {
 
 		assertThat(finish.getText()).contains("куплено 1 из 4", "осталось:", " - сыр").doesNotContain("молоко");
 		assertThat(finish.getReplyMarkup()).isNull();
+		verify(buffer).sendSoon(ME);
 	}
 
 	@Test
@@ -140,7 +141,7 @@ class ShopTest {
 
 		ChatValue chatValue = handle(query, ME);
 
-		verify(api).closeTask("Bearer token", "t2");
+		verify(buffer).add(ME, "t2", true, 5L);
 		assertThat(chatValue.getEditMessage().getText()).contains("куплено 0 из 4");
 	}
 
@@ -149,7 +150,7 @@ class ShopTest {
 		ChatValue chatValue = handle(query("shop:2:buy:t2"), ME);
 
 		assertThat(chatValue.getCallbackAnswer()).contains("недоступен");
-		verifyNoInteractions(api);
+		verifyNoInteractions(buffer);
 	}
 
 	@Test
@@ -161,7 +162,7 @@ class ShopTest {
 		ChatValue friendList = press(owners, "Друг");
 		assertThat(friendList.getMessage().getText()).contains("список покупок: Друг");
 		press((InlineKeyboardMarkup) friendList.getMessage().getReplyMarkup(), "⬜ молоко");
-		verify(api).closeTask("Bearer token2", "t2");
+		verify(buffer).add(FRIEND, "t2", true, 5L);
 	}
 
 	@Test

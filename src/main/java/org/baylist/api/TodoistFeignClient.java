@@ -3,10 +3,12 @@ package org.baylist.api;
 import org.baylist.dto.todoist.api.Label;
 import org.baylist.dto.todoist.api.Project;
 import org.baylist.dto.todoist.api.Section;
+import org.baylist.dto.todoist.api.SyncResponse;
 import org.baylist.dto.todoist.api.TaskRequest;
 import org.baylist.dto.todoist.api.TaskResponse;
 import org.baylist.dto.todoist.api.TodoistPage;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 @FeignClient(name = "todoistClient", url = "${todoist.baseUrl}")
@@ -37,6 +40,8 @@ public interface TodoistFeignClient {
 	String SECTION_ID_METHOD = "sections/{sectionId}";
 
 	String LABEL_METHOD = "labels";
+
+	String SYNC_METHOD = "sync";
 
 
 	//region GET
@@ -183,6 +188,14 @@ public interface TodoistFeignClient {
 	@PostMapping(TASK_ID_REOPEN_METHOD)
 	void reopenTask(@RequestHeader(AUTHORIZATION) String token,
 	                @PathVariable String taskId);
+
+	/**
+	 * Пакет команд одним запросом, не больше 100 штук. Ошибка одной команды не отменяет остальные,
+	 * поэтому результат нужно смотреть у каждой.
+	 */
+	@PostMapping(value = SYNC_METHOD, consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+	SyncResponse sync(@RequestHeader(AUTHORIZATION) String token,
+	                  @RequestBody Map<String, String> form);
 
 	private static <T> List<T> collectAllPages(Function<String, TodoistPage<T>> pageFetcher) {
 		List<T> results = new ArrayList<>();

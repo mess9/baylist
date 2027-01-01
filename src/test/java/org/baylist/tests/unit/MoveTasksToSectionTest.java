@@ -10,6 +10,7 @@ import org.baylist.dto.todoist.api.TaskResponse;
 import org.baylist.exception.TodoistApiException;
 import org.baylist.service.DictionaryService;
 import org.baylist.service.HistoryService;
+import org.baylist.service.MarksBuffer;
 import org.baylist.service.TaskService;
 import org.baylist.service.TodoistService;
 import org.baylist.service.UserService;
@@ -35,7 +36,8 @@ class MoveTasksToSectionTest {
 
 	private final TodoistFeignClient api = api();
 	private final TodoistService service = new TodoistService(api, mock(DictionaryService.class),
-			mock(UserService.class), mock(HistoryService.class), mock(TaskService.class));
+			mock(UserService.class), mock(HistoryService.class), mock(TaskService.class),
+			mock(MarksBuffer.class));
 
 	@Test
 	void newTaskIsCreatedBeforeOldIsDeleted() {

@@ -106,14 +106,8 @@ public class ShopHandler implements DialogHandler {
 	private void apply(ChatValue chatValue, User owner, String[] parts) {
 		switch (parts[1]) {
 			case ShopService.OPEN -> open(chatValue, owner);
-			case ShopService.BUY -> {
-				shopService.buy(owner, parts[2]);
-				mark(chatValue, owner, parts[2], true);
-			}
-			case ShopService.RETURN -> {
-				shopService.returnBack(owner, parts[2]);
-				mark(chatValue, owner, parts[2], false);
-			}
+			case ShopService.BUY -> mark(chatValue, owner, parts[2], true);
+			case ShopService.RETURN -> mark(chatValue, owner, parts[2], false);
 			case ShopService.REFRESH -> refresh(chatValue, owner);
 			case ShopService.DONE -> done(chatValue, owner);
 			default -> log.warn("неизвестная кнопка списка покупок: {}", parts[1]);
@@ -131,6 +125,7 @@ public class ShopHandler implements DialogHandler {
 	}
 
 	private void mark(ChatValue chatValue, User owner, String taskId, boolean bought) {
+		shopService.setBought(owner, taskId, bought, chatValue.getChatId());
 		Optional<InlineKeyboardMarkup> shown = shown(chatValue);
 		if (shown.isPresent()) {
 			show(chatValue, owner, shopService.mark(shown.get(), owner.userId(), taskId, bought));
@@ -154,6 +149,7 @@ public class ShopHandler implements DialogHandler {
 				? NO_PROJECT
 				: shopService.finalText(keyboard, owner, chatValue.getUser()));
 		shownLists.remove(key(chatValue));
+		shopService.finish(owner);
 	}
 
 	private void show(ChatValue chatValue, User owner, InlineKeyboardMarkup keyboard) {

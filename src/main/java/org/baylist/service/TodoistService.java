@@ -47,6 +47,7 @@ public class TodoistService {
 	UserService userService;
 	HistoryService historyService;
 	TaskService taskService;
+	MarksBuffer marksBuffer;
 
 	public Project createProject(String token, Project project) {
 		return todoistApi.createProject(token, project);
@@ -108,6 +109,7 @@ public class TodoistService {
 	}
 
 	public void syncBuyListData(User recipient) {
+		marksBuffer.flush(recipient);
 		log.info("request to todoist for get data by buylist project");
 		List<Project> projects = todoistApi.getProjects(recipient.bearerToken());
 		Optional<Project> buylistProject = projects

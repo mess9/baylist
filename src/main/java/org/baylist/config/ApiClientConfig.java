@@ -22,7 +22,12 @@ public class ApiClientConfig {
 
 	@Bean
 	public RequestInterceptor requestInterceptor() {
-		return requestTemplate -> requestTemplate.header("Content-Type", APPLICATION_JSON_VALUE);
+		return requestTemplate -> {
+			// у пакетного запроса свой тип, форма
+			if (!requestTemplate.headers().containsKey("Content-Type")) {
+				requestTemplate.header("Content-Type", APPLICATION_JSON_VALUE);
+			}
+		};
 	}
 
 	@Bean
