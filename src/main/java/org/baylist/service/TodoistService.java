@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.baylist.api.TodoistFeignClient;
+import org.baylist.api.TodoistSync;
 import org.baylist.db.entity.Category;
 import org.baylist.db.entity.User;
 import org.baylist.dto.telegram.Action;
@@ -14,9 +15,10 @@ import org.baylist.dto.todoist.SectionDto;
 import org.baylist.dto.todoist.TodoistState;
 import org.baylist.dto.todoist.api.Project;
 import org.baylist.dto.todoist.api.Section;
+import org.baylist.dto.todoist.api.SyncCommand;
 import org.baylist.dto.todoist.api.TaskRequest;
 import org.baylist.dto.todoist.api.TaskResponse;
-import org.jetbrains.annotations.NotNull;
+import org.baylist.exception.TodoistApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
@@ -24,12 +26,14 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKe
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardRow;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import static org.baylist.dto.Constants.BUYLIST_PROJECT;
 import static org.baylist.dto.Constants.UNKNOWN_CATEGORY;
@@ -42,6 +46,7 @@ import static org.baylist.dto.Constants.UNKNOWN_CATEGORY;
 public class TodoistService {
 
 	TodoistFeignClient todoistApi;
+	TodoistSync todoistSync;
 	DictionaryService dictionaryService;
 	Map<Long, TodoistState> todoistStateMap = new ConcurrentHashMap<>();
 	UserService userService;
@@ -57,15 +62,6 @@ public class TodoistService {
 		return todoistApi.createSection(token, section);
 	}
 
-	public void deleteTask(String token, TaskResponse task) {
-		try {
-			todoistApi.deleteTask(token, task.getId());
-		} catch (Exception e) {
-			log.warn("не удалось удалить задачу {} в Todoist: {}", task.getId(), e.getMessage());
-		}
-	}
-
-
 	public void createProject(ChatValue chatValue) {
 		String token = chatValue.getToken();
 		if (todoistApi.getProjects(token).stream().noneMatch(p -> p.getName().equalsIgnoreCase(BUYLIST_PROJECT))) {
@@ -79,9 +75,17 @@ public class TodoistService {
 		syncBuyListData(chatValue.getUser());
 		Optional<ProjectDto> buyListProject = findBuylistProject(chatValue.getUser());
 		if (buyListProject.isPresent()) {
-			ProjectDto project = buyListProject.get();
-			project.getTasks().forEach(t -> todoistApi.deleteTask(chatValue.getToken(), t.getId()));
+			List<TaskResponse> tasks = buyListProject.get().getTasks();
+			Set<String> ids = tasks.stream().map(TaskResponse::getId).collect(Collectors.toSet());
+			// подзадачи Todoist удаляет вместе с родителем, отдельная команда на них вернула бы ошибку
+			List<SyncCommand> rejected = todoistSync.execute(chatValue.getToken(), tasks.stream()
+					.filter(t -> t.getParentId() == null || !ids.contains(t.getParentId()))
+					.map(t -> SyncCommand.forTask(SyncCommand.DELETE, t.getId()))
+					.toList());
 			syncBuyListData(chatValue.getUser());
+			if (!rejected.isEmpty()) {
+				return "Todoist не дал удалить часть задач: %d. Посмотреть, что осталось: /view".formatted(rejected.size());
+			}
 			return "список покупок беспощадно изничтожен";
 		} else {
 			return "проекта со списком покупок не существует, можно настроить тут /start";
@@ -98,9 +102,9 @@ public class TodoistService {
 		Optional<ProjectDto> buyListProjectDb = findBuylistProject(recipient);
 
 		if (buyListProjectDb.isPresent()) {
-			List<String> submittedTasks = submitToTodoist(chatValue.getUser(), recipient, buyListProjectDb, inputTasks);
-			resultMessage(submittedTasks, chatValue, recipient);
-			return inputTasks.getOrDefault(UNKNOWN_CATEGORY, Set.of()); // уже без тех, что были в Todoist
+			Submitted submitted = submitToTodoist(chatValue.getUser(), recipient, buyListProjectDb.get(), inputTasks);
+			resultMessage(submitted, chatValue, recipient);
+			return submitted.withoutCategory();
 		} else {
 			chatValue.setReplyText("проект buylist в todoist не существует,\n" +
 					"прошу проследовать в режим первоначальной настройки /start");
@@ -145,25 +149,68 @@ public class TodoistService {
 		return friendMe;
 	}
 
-	@NotNull
-	public List<String> submitToTodoist(User source, User recipient, Optional<ProjectDto> buyListProjectDb, Map<String, Set<String>> inputTasks) {
-		if (buyListProjectDb.isPresent()) {
-			String token = recipient.bearerToken();
-			ProjectDto buylistProject = buyListProjectDb.get();
-			String projectId = buylistProject.getProject().getId();
-			List<TaskResponse> tasks = buylistProject.getTasks();
-			List<SectionDto> sections = buylistProject.getSections();
-			List<String> submittedTasks = new ArrayList<>();
+	/**
+	 * @param added           что появилось в Todoist
+	 * @param rejected        что Todoist не принял
+	 * @param withoutCategory добавленные задачи без категории
+	 */
+	public record Submitted(List<String> added, List<String> rejected, Set<String> withoutCategory) {
+	}
 
-			submittedTasks.addAll(sendTasksWithoutCategory(inputTasks, tasks, projectId, token));
-			submittedTasks.addAll(sendTasksWithNotExistCategory(inputTasks, sections, projectId, token));
-			submittedTasks.addAll(sendTasksWithExistCategory(inputTasks, sections, projectId, token));
+	/**
+	 * Добавляет задачи, которых ещё нет в проекте, и недостающие разделы для них.
+	 */
+	public Submitted submitToTodoist(User source, User recipient, ProjectDto buylistProject, Map<String, Set<String>> inputTasks) {
+		String projectId = buylistProject.getProject().getId();
+		List<SyncCommand> commands = new ArrayList<>();
+		Map<String, SyncCommand> taskCommands = new LinkedHashMap<>();
+		Set<String> withoutCategory = new LinkedHashSet<>();
 
-			historyService.sendTasks(source, recipient, Action.SEND_TASK, submittedTasks.toString());
-			return submittedTasks;
-		} else {
-			return List.of();
-		}
+		inputTasks.forEach((category, input) -> {
+			boolean unknown = category.equals(UNKNOWN_CATEGORY);
+			List<SectionDto> sections = unknown ? List.of() : buylistProject.getSections().stream()
+					.filter(s -> s.getSection().getName().equalsIgnoreCase(category))
+					.toList();
+			List<TaskResponse> existing = unknown ? buylistProject.getTasks()
+					: sections.stream().flatMap(s -> s.getTasks().stream()).toList();
+			List<String> tasks = newTasks(input, existing);
+			if (tasks.isEmpty()) return;
+
+			String sectionId = null;
+			if (!sections.isEmpty()) {
+				sectionId = sections.getFirst().getSection().getId();
+			} else if (!unknown) {
+				SyncCommand section = SyncCommand.addSection(category, projectId);
+				commands.add(section);
+				sectionId = section.tempId();
+			}
+			for (String task : tasks) {
+				SyncCommand command = SyncCommand.addTask(task, projectId, sectionId);
+				commands.add(command);
+				taskCommands.put(command.uuid(), command);
+				if (unknown) withoutCategory.add(task);
+			}
+		});
+
+		Set<String> rejectedIds = todoistSync.execute(recipient.bearerToken(), commands).stream()
+				.map(SyncCommand::uuid)
+				.collect(Collectors.toSet());
+		List<String> added = new ArrayList<>();
+		List<String> rejected = new ArrayList<>();
+		taskCommands.forEach((uuid, command) ->
+				(rejectedIds.contains(uuid) ? rejected : added).add(command.args().get("content")));
+		rejected.forEach(withoutCategory::remove);
+
+		historyService.sendTasks(source, recipient, Action.SEND_TASK, added.toString());
+		return new Submitted(added, rejected, withoutCategory);
+	}
+
+	private static List<String> newTasks(Set<String> input, List<TaskResponse> existing) {
+		return input.stream()
+				.filter(t -> t != null && !t.isBlank())
+				.map(String::trim)
+				.filter(t -> existing.stream().noneMatch(e -> t.equalsIgnoreCase(e.getContent())))
+				.toList();
 	}
 
 	public TaskResponse createTask(String token, TaskRequest task) {
@@ -174,16 +221,23 @@ public class TodoistService {
 		if (user.todoistToken() == null) return; // словарик можно вести и без Todoist
 		ProjectDto buylistProject = getBuylistProjectDto(user);
 		if (buylistProject.getProject() == null) return;
-		List<TaskResponse> tasksWithoutSection = buylistProject.getTasksWithoutSection();
-		Section section = buylistProject.getSections().stream()
+		List<SyncCommand> commands = new ArrayList<>();
+		String sectionId = buylistProject.getSections().stream()
 				.map(SectionDto::getSection)
 				.filter(s -> s.getName().equalsIgnoreCase(category.name()))
-				.findAny().orElseGet(() -> createSection(token, Section.builder()
-						.name(category.name())
-						.projectId(buylistProject.getProject().getId())
-						.build()));
+				.map(Section::getId)
+				.findAny().orElseGet(() -> {
+					SyncCommand section = SyncCommand.addSection(category.name(), buylistProject.getProject().getId());
+					commands.add(section);
+					return section.tempId();
+				});
+		buylistProject.getTasksWithoutSection().stream()
+				.filter(t -> addedVariants.stream().anyMatch(v -> v.equalsIgnoreCase(t.getContent())))
+				.forEach(t -> commands.add(SyncCommand.moveTask(t.getId(), sectionId)));
 
-		moveTasksToSection(token, addedVariants, section, tasksWithoutSection);
+		if (!todoistSync.execute(token, commands).isEmpty()) {
+			throw new TodoistApiException("Не все задачи перенесены в раздел");
+		}
 	}
 
 	public ProjectDto getBuylistProjectDto(User recipient) {
@@ -198,103 +252,7 @@ public class TodoistService {
 	}
 
 
-	public void sendOneTasksToTodoist(String token, TaskRequest task) {
-		todoistApi.createTask(token, task);
-	}
-
-	//private
-	private void moveTasksToSection(String token, List<String> addedVariants, Section c, List<TaskResponse> tasksWithoutSection) {
-		tasksWithoutSection.stream()
-				.filter(t -> addedVariants.stream().anyMatch(v -> v.equalsIgnoreCase(t.getContent())))
-				.forEach(t -> {
-					// сначала создаём, потом удаляем: если Todoist откажет, старая задача останется на месте
-					sendOneTasksToTodoist(token,
-							TaskRequest.builder()
-									.content(t.getContent())
-									.projectId(t.getProjectId())
-									.sectionId(c.getId())
-									.build());
-					deleteTask(token, t);
-				});
-	}
-
-	private Set<String> sendTasksWithoutCategory(Map<String, Set<String>> inputTasks,
-	                                             List<TaskResponse> tasks,
-	                                             String projectId,
-	                                             String token) {
-		Set<String> unknownSectionInputTask = inputTasks.get(UNKNOWN_CATEGORY);
-		if (unknownSectionInputTask != null && !unknownSectionInputTask.isEmpty()) {
-			removeExistingTasks(unknownSectionInputTask, tasks);
-			sendTasks(unknownSectionInputTask, projectId, token);
-			return unknownSectionInputTask;
-		} else {
-			return Set.of();
-		}
-	}
-
-	private static void removeExistingTasks(Set<String> inputTasks, List<TaskResponse> existTasks) {
-		inputTasks.removeIf(input -> existTasks.stream()
-				.anyMatch(t -> input.equalsIgnoreCase(t.getContent())));
-	}
-
-	private Set<String> sendTasksWithExistCategory(Map<String, Set<String>> inputTasks,
-	                                               List<SectionDto> sections,
-	                                               String projectId,
-	                                               String token) {
-		Set<String> submittedTasks = new HashSet<>();
-		inputTasks.forEach((category, inputTaskSet) -> {
-			// задачи без категории уже отправлены в sendTasksWithoutCategory
-			if (category.equals(UNKNOWN_CATEGORY)) return;
-
-			List<SectionDto> matched = sections.stream()
-					.filter(s -> s.getSection().getName().equalsIgnoreCase(category))
-					.toList();
-			if (matched.isEmpty()) return;
-
-			matched.forEach(s -> removeExistingTasks(inputTaskSet, s.getTasks()));
-			sendTasks(inputTaskSet, matched.getFirst().getSection(), projectId, token);
-			submittedTasks.addAll(inputTaskSet);
-		});
-		return submittedTasks;
-	}
-
-	private void sendTasks(Set<String> taskList, String buyListProjectId, String token) {
-		taskList.stream()
-				.filter(t -> t != null && !t.isBlank())
-				.map(String::trim)
-				.forEach(t -> createTask(token, TaskRequest.builder()
-						.content(t)
-						.projectId(buyListProjectId)
-						.build()));
-	}
-
-	private Set<String> sendTasksWithNotExistCategory(Map<String, Set<String>> inputTasks,
-	                                                  List<SectionDto> sections,
-	                                                  String projectId,
-	                                                  String token) {
-		List<Section> createdSections = getNotExistSections(inputTasks, sections).stream()
-				.map(s -> sendSection(s, projectId, token)).toList();
-		Set<String> submittedTasks = new HashSet<>();
-		createdSections.forEach(s -> {
-			Set<String> tasksForSection = new HashSet<>(inputTasks.get(s.getName()));
-			sendTasks(tasksForSection, s, projectId, token);
-			submittedTasks.addAll(tasksForSection);
-		});
-		return submittedTasks;
-	}
-
-	private void sendTasks(Set<String> taskList, Section section, String buyListProjectId, String token) {
-		taskList.stream()
-				.filter(t -> t != null && !t.isBlank())
-				.map(String::trim)
-				.forEach(t -> createTask(token, TaskRequest.builder()
-						.content(t)
-						.sectionId(section.getId())
-						.projectId(buyListProjectId)
-						.build()));
-	}
-
-	private void resultMessage(List<String> submittedTasks, ChatValue chatValue, User recipient) {
+	private void resultMessage(Submitted submitted, ChatValue chatValue, User recipient) {
 		InlineKeyboardMarkup keyboard = InlineKeyboardMarkup.builder()
 				.keyboard(List.of(new InlineKeyboardRow(List.of(
 						InlineKeyboardButton.builder()
@@ -304,28 +262,18 @@ public class TodoistService {
 						new InlineKeyboardRow(ShopService.openButton(recipient.userId()))))
 				.build();
 		StringBuilder sb = new StringBuilder();
-		if (!submittedTasks.isEmpty()) {
+		if (!submitted.added().isEmpty()) {
 			sb.append("были добавлены следующие задачи\n"); //todo добавить вывод тех которы не были добавлены(дубликаты)
-			submittedTasks.forEach(t -> sb.append(" - ").append(t).append("\n"));
-		} else {
+			submitted.added().forEach(t -> sb.append(" - ").append(t).append("\n"));
+		} else if (submitted.rejected().isEmpty()) {
 			sb.append("задачи не были добавлены, т.к. они уже присутствуют в существующем списке");
+		}
+		if (!submitted.rejected().isEmpty()) {
+			sb.append("Todoist не принял задачи\n");
+			submitted.rejected().forEach(t -> sb.append(" - ").append(t).append("\n"));
 		}
 		chatValue.setReplyText(sb.toString());
 		chatValue.setReplyKeyboard(keyboard);
-	}
-
-	private List<String> getNotExistSections(Map<String, Set<String>> inputTasks, List<SectionDto> sections) {
-		return inputTasks.keySet().stream()
-				.filter(is -> !is.equals(UNKNOWN_CATEGORY))
-				.filter(is -> sections.stream().noneMatch(s -> s.getSection().getName().equalsIgnoreCase(is)))
-				.toList();
-	}
-
-	private Section sendSection(String sectionInput, String buyListProjectId, String token) {
-		return createSection(token, Section.builder()
-				.name(sectionInput)
-				.projectId(buyListProjectId)
-				.build());
 	}
 
 }

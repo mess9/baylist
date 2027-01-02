@@ -40,7 +40,7 @@ public class TodoistFeignUpdateTest extends BaseTest {
 		Project pupa = todoistService.createProject(token, Project.builder().name("pupa").build());
 		pupa.setName("Lupa");
 
-		todoistApi.updateProject(token, pupa.getId(), pupa);
+		todoistApi.updateProject(token, pupa.getId(), Project.builder().name("Lupa").build());
 
 		Project updatedProject = todoistApi.getProject(token, pupa.getId());
 		assertThat(pupa.getName()).isEqualTo(updatedProject.getName());
@@ -63,7 +63,7 @@ public class TodoistFeignUpdateTest extends BaseTest {
 				.findAny()
 				.orElseThrow(() -> new AssertionError("Секция не найдена"));
 		originalSection.setName("Parabaloid");
-		todoistApi.updateSection(token, originalSection.getId(), originalSection);
+		todoistApi.updateSection(token, originalSection.getId(), Section.builder().name("Parabaloid").build());
 
 		List<Section> updatedSections = todoistApi.getSectionsByProject(token, project.getId());
 
@@ -86,7 +86,8 @@ public class TodoistFeignUpdateTest extends BaseTest {
 		assertThat(createdTask).isNotNull();
 
 		createdTask.setContent("ГАААААААЛЯ у нас замена");
-		todoistApi.updateTask(token, createdTask.getId(), createdTask);
+		todoistApi.updateTask(token, createdTask.getId(),
+				TaskRequest.builder().content(createdTask.getContent()).build());
 
 		List<TaskResponse> tasksByProject = todoistApi.getTasksByProject(token, project.getId());
 

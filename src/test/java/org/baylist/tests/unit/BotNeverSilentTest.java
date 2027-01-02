@@ -1,6 +1,7 @@
 package org.baylist.tests.unit;
 
 import org.baylist.api.TodoistFeignClient;
+import org.baylist.api.TodoistSync;
 import org.baylist.db.entity.Category;
 import org.baylist.db.entity.Dialog;
 import org.baylist.db.entity.User;
@@ -13,7 +14,6 @@ import org.baylist.dto.telegram.Callbacks;
 import org.baylist.dto.telegram.Commands;
 import org.baylist.dto.telegram.State;
 import org.baylist.dto.todoist.api.Project;
-import org.baylist.dto.todoist.api.Section;
 import org.baylist.dto.todoist.api.TaskResponse;
 import org.baylist.service.CommonResponseService;
 import org.baylist.service.DialogService;
@@ -259,7 +259,6 @@ class BotNeverSilentTest {
 			when(api.getProjects(anyString())).thenReturn(me == ME ? List.of(project()) : List.of());
 			when(api.getSectionsByProject(anyString(), anyString())).thenReturn(List.of());
 			when(api.getTasksByProject(anyString(), anyString())).thenReturn(List.of(task()));
-			when(api.createSection(anyString(), any())).thenAnswer(i -> i.<Section>getArgument(1));
 
 			MenuService menu = new MenuService();
 			MarksBuffer marksBuffer = mock(MarksBuffer.class);
@@ -271,7 +270,7 @@ class BotNeverSilentTest {
 			DictionaryService dictionary = new DictionaryService(context, categories, variants, menu, history,
 					mock(CacheManager.class), lazyTodoist);
 			when(context.getBean(DictionaryService.class)).thenReturn(dictionary);
-			TodoistService todoist = new TodoistService(api, dictionary, userService, history, mock(TaskService.class),
+			TodoistService todoist = new TodoistService(api, mock(TodoistSync.class), dictionary, userService, history, mock(TaskService.class),
 					marksBuffer);
 			todoistRef[0] = todoist;
 

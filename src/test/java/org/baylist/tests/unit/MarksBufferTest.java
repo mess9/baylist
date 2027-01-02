@@ -2,9 +2,11 @@ package org.baylist.tests.unit;
 
 import com.sun.net.httpserver.HttpServer;
 import org.baylist.api.TodoistFeignClient;
+import org.baylist.api.TodoistSync;
 import org.baylist.config.ApiClientConfig;
 import org.baylist.db.entity.User;
 import org.baylist.service.MarksBuffer;
+import org.baylist.util.convert.ToJson;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,7 +69,8 @@ class MarksBufferTest {
 			Map<String, Object> result = commands.valueStream().collect(Collectors.toMap(
 					c -> c.get("uuid").asString(),
 					c -> c.at("/args/id").asString().equals(rejectedTask) ? Map.of("error", "Item not found") : "ok"));
-			byte[] body = JSON.writeValueAsBytes(Map.of("sync_status", result, "full_sync", true));
+			byte[] body = JSON.writeValueAsBytes(Map.of("sync_status", result, "full_sync", true,
+					"full_sync_date_utc", "2027-01-02T01:30:40Z", "sync_token", "t", "temp_id_mapping", Map.of()));
 			exchange.getResponseHeaders().add("Content-Type", "application/json");
 			exchange.sendResponseHeaders(status, body.length);
 			exchange.getResponseBody().write(body);
@@ -95,6 +98,7 @@ class MarksBufferTest {
 
 			assertThat(requests.stream().map(MarksBufferTest::tasks))
 					.containsExactlyInAnyOrder(List.of("item_close t1", "item_close t2"), List.of("item_close t3"));
+			verify(telegram, never()).execute(any(SendMessage.class));
 			assertThat(headers).allMatch(h -> h.startsWith("application/x-www-form-urlencoded"))
 					.anyMatch(h -> h.endsWith("Bearer token")).anyMatch(h -> h.endsWith("Bearer token2"));
 		});
@@ -200,6 +204,8 @@ class MarksBufferTest {
 						HttpMessageConvertersAutoConfiguration.class, JacksonAutoConfiguration.class))
 				.withUserConfiguration(ApiClientConfig.class)
 				.withBean(TelegramClient.class, () -> telegram)
+				.withBean(JsonMapper.class, ToJson::getObjectMapper) // как в AppConfig: он строже стандартного
+				.withBean(TodoistSync.class)
 				.withBean(MarksBuffer.class)
 				.withPropertyValues("todoist.baseUrl=http://localhost:" + server.getAddress().getPort())
 				.run(context -> {

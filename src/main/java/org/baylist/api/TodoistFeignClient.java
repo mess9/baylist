@@ -7,6 +7,7 @@ import org.baylist.dto.todoist.api.SyncResponse;
 import org.baylist.dto.todoist.api.TaskRequest;
 import org.baylist.dto.todoist.api.TaskResponse;
 import org.baylist.dto.todoist.api.TodoistPage;
+import org.baylist.exception.TodoistApiException;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -176,7 +177,7 @@ public interface TodoistFeignClient {
 	@PostMapping(TASK_ID_METHOD)
 	void updateTask(@RequestHeader(AUTHORIZATION) String token,
 	                @PathVariable String taskId,
-	                @RequestBody TaskResponse task);
+	                @RequestBody TaskRequest task);
 
 
 	//endregion UPDATE
@@ -190,8 +191,7 @@ public interface TodoistFeignClient {
 	                @PathVariable String taskId);
 
 	/**
-	 * Пакет команд одним запросом, не больше 100 штук. Ошибка одной команды не отменяет остальные,
-	 * поэтому результат нужно смотреть у каждой.
+	 * Пакет команд одним запросом. Напрямую не вызывать, для этого есть {@link TodoistSync}.
 	 */
 	@PostMapping(value = SYNC_METHOD, consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
 	SyncResponse sync(@RequestHeader(AUTHORIZATION) String token,
@@ -202,12 +202,11 @@ public interface TodoistFeignClient {
 		String cursor = null;
 		while (true) {
 			TodoistPage<T> page = pageFetcher.apply(cursor);
-			if (page == null) {
-				break;
+			// без этой проверки незнакомый формат ответа выглядел бы как пустой список
+			if (page == null || page.getResults() == null) {
+				throw new TodoistApiException("В ответе Todoist нет списка results");
 			}
-			if (page.getResults() != null) {
-				results.addAll(page.getResults());
-			}
+			results.addAll(page.getResults());
 			String nextCursor = page.getNextCursor();
 			if (nextCursor == null || nextCursor.isBlank() || nextCursor.equals(cursor)) {
 				break;

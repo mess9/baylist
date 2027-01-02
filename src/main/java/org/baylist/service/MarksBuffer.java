@@ -5,7 +5,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
-import org.baylist.api.TodoistFeignClient;
+import org.baylist.api.TodoistSync;
 import org.baylist.db.entity.User;
 import org.baylist.dto.todoist.api.SyncCommand;
 import org.baylist.dto.todoist.api.SyncResponse;
@@ -22,8 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static org.baylist.util.convert.ToJson.getObjectMapper;
-
 /**
  * Копит галочки из списка покупок и отправляет их в Todoist одним запросом, чтобы нажатия не ждали его ответа.
  * Живёт в памяти: при обычной остановке бота остаток отправляется, при аварийной - теряется.
@@ -37,9 +35,8 @@ public class MarksBuffer {
 	public static final Duration QUIET = Duration.ofMinutes(1); // столько ждём после последнего нажатия
 	public static final Duration MAX_WAIT = Duration.ofMinutes(5); // но не дольше этого после первого
 	public static final int MAX_ATTEMPTS = 10;
-	private static final int MAX_COMMANDS = 100; // ограничение Todoist на один запрос
 
-	TodoistFeignClient todoistApi;
+	TodoistSync todoistSync;
 	TelegramClient telegramClient;
 	Map<Long, Pending> pendingByOwner = new ConcurrentHashMap<>();
 
@@ -87,8 +84,7 @@ public class MarksBuffer {
 			while (!(batch = pending.next()).commands().isEmpty()) {
 				SyncResponse response;
 				try {
-					response = todoistApi.sync(batch.token(),
-							Map.of("commands", getObjectMapper().writeValueAsString(batch.commands())));
+					response = todoistSync.send(batch.token(), batch.commands());
 				} catch (RuntimeException e) {
 					log.warn("Todoist не принял отметки ({} шт.)", batch.commands().size(), e);
 					int lost = pending.failed();
@@ -96,11 +92,8 @@ public class MarksBuffer {
 					return;
 				}
 				pending.sent(batch.commands());
-				List<SyncCommand> rejected = batch.commands().stream().filter(c -> !response.isOk(c)).toList();
-				if (!rejected.isEmpty()) {
-					log.warn("Todoist отклонил отметки {}: {}", rejected, response.syncStatus());
-					tellAboutLost(batch.chatId(), rejected.size());
-				}
+				List<SyncCommand> rejected = TodoistSync.rejected(batch.commands(), response);
+				if (!rejected.isEmpty()) tellAboutLost(batch.chatId(), rejected.size());
 			}
 		}
 	}
@@ -162,7 +155,7 @@ public class MarksBuffer {
 		}
 
 		synchronized Batch next() {
-			List<SyncCommand> batch = List.copyOf(commands.subList(0, Math.min(commands.size(), MAX_COMMANDS)));
+			List<SyncCommand> batch = List.copyOf(commands.subList(0, Math.min(commands.size(), TodoistSync.MAX_COMMANDS)));
 			inFlight = Math.max(inFlight, batch.size());
 			return new Batch(token, chatId, batch);
 		}

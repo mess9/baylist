@@ -1,0 +1,3146 @@
+{
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/v1/labels": {
+   "post": {
+    "summary": "Create Label",
+    "operationId": "create_label_api_v1_labels_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_5c9543c2"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabelOrderKeyRestView"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "get": {
+    "summary": "Get Labels",
+    "operationId": "get_labels_api_v1_labels_get",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "^[0-9a-zA-Z_-]+\\.[0-9a-zA-Z_-]+$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "exclusiveMinimum": 0,
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaginatedList_LabelOrderKeyRestView_"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/projects": {
+   "post": {
+    "summary": "Create Project",
+    "operationId": "create_project_api_v1_projects_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_c4d12ac8"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnyProjectOrderKeyViewResponse"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "get": {
+    "summary": "Get Projects",
+    "operationId": "get_projects_api_v1_projects_get",
+    "parameters": [
+     {
+      "name": "folder_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "exclusiveMinimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "workspace_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "exclusiveMinimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "^[0-9a-zA-Z_-]+\\.[0-9a-zA-Z_-]+$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "exclusiveMinimum": 0,
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaginatedList_AnyProjectOrderKeyViewResponse_"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}": {
+   "get": {
+    "summary": "Get Project",
+    "operationId": "get_project_api_v1_projects__project_id__get",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnyProjectOrderKeyViewResponse"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "post": {
+    "summary": "Update Project",
+    "operationId": "update_project_api_v1_projects__project_id__post",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_506cc6f6"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnyProjectOrderKeyViewResponse"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "delete": {
+    "summary": "Delete Project",
+    "operationId": "delete_project_api_v1_projects__project_id__delete",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {},
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/sections": {
+   "post": {
+    "summary": "Create Section",
+    "operationId": "create_section_api_v1_sections_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_382a1224"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SectionOrderKeyView"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "get": {
+    "summary": "Get Sections",
+    "operationId": "get_sections_api_v1_sections_get",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "workspace_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "exclusiveMinimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "^[0-9a-zA-Z_-]+\\.[0-9a-zA-Z_-]+$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "exclusiveMinimum": 0,
+       "default": 50
+      }
+     },
+     {
+      "name": "public_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaginatedList_SectionOrderKeyView_"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/sections/{section_id}": {
+   "get": {
+    "summary": "Get Section",
+    "operationId": "get_section_api_v1_sections__section_id__get",
+    "parameters": [
+     {
+      "name": "section_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "public_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SectionOrderKeyView"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "post": {
+    "summary": "Update Section",
+    "operationId": "update_section_api_v1_sections__section_id__post",
+    "parameters": [
+     {
+      "name": "section_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_a6fc41d4"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SectionOrderKeyView"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "delete": {
+    "summary": "Delete Section",
+    "operationId": "delete_section_api_v1_sections__section_id__delete",
+    "parameters": [
+     {
+      "name": "section_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {},
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/tasks": {
+   "post": {
+    "summary": "Create Task",
+    "operationId": "create_task_api_v1_tasks_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_37565102"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemSyncView"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "get": {
+    "summary": "Get Tasks",
+    "operationId": "get_tasks_api_v1_tasks_get",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "section_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "parent_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "label",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "ids",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "^[0-9a-zA-Z_-]+\\.[0-9a-zA-Z_-]+$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "exclusiveMinimum": 0,
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaginatedList_ItemSyncView_"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/tasks/{task_id}": {
+   "delete": {
+    "summary": "Delete Task",
+    "operationId": "delete_task_api_v1_tasks__task_id__delete",
+    "parameters": [
+     {
+      "name": "task_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {},
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "get": {
+    "summary": "Get Task",
+    "operationId": "get_task_api_v1_tasks__task_id__get",
+    "parameters": [
+     {
+      "name": "task_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "public_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemSyncView"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   },
+   "post": {
+    "summary": "Update Task",
+    "operationId": "update_task_api_v1_tasks__task_id__post",
+    "parameters": [
+     {
+      "name": "task_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_829067ab"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemSyncView"
+        }
+       }
+      }
+     },
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/tasks/{task_id}/close": {
+   "post": {
+    "summary": "Close Task",
+    "operationId": "close_task_api_v1_tasks__task_id__close_post",
+    "parameters": [
+     {
+      "name": "task_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {},
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  },
+  "/api/v1/tasks/{task_id}/reopen": {
+   "post": {
+    "summary": "Reopen Task",
+    "operationId": "reopen_task_api_v1_tasks__task_id__reopen_post",
+    "parameters": [
+     {
+      "name": "task_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {},
+     "400": {},
+     "401": {},
+     "403": {},
+     "404": {}
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "APIColorID": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "berry_red",
+       "red",
+       "orange",
+       "yellow",
+       "olive_green",
+       "lime_green",
+       "green",
+       "mint_green",
+       "teal",
+       "sky_blue",
+       "light_blue",
+       "blue",
+       "grape",
+       "violet",
+       "lavender",
+       "magenta",
+       "salmon",
+       "charcoal",
+       "grey",
+       "taupe"
+      ]
+     },
+     {
+      "type": "integer",
+      "enum": [
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44,
+       45,
+       46,
+       47,
+       48,
+       49
+      ]
+     }
+    ]
+   },
+   "ActorType": {
+    "type": "string",
+    "enum": [
+     "user",
+     "agent",
+     "integration"
+    ]
+   },
+   "AnyProjectOrderKeyViewResponse": {
+    "anyOf": [
+     {
+      "$ref": "#/components/schemas/PersonalProjectOrderKeyView"
+     },
+     {
+      "$ref": "#/components/schemas/WorkspaceProjectOrderKeyView"
+     }
+    ]
+   },
+   "AttributionCard": {
+    "properties": {
+     "type": {
+      "$ref": "#/components/schemas/ActorType"
+     },
+     "id": {
+      "type": "string",
+      "examples": [
+       "50448404"
+      ]
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Rain Ito"
+      ]
+     },
+     "avatar_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "id",
+     "name",
+     "avatar_url"
+    ]
+   },
+   "AttributionEntry": {
+    "properties": {
+     "actor": {
+      "$ref": "#/components/schemas/AttributionCard"
+     },
+     "principal": {
+      "$ref": "#/components/schemas/AttributionCard"
+     }
+    },
+    "type": "object",
+    "required": [
+     "actor",
+     "principal"
+    ]
+   },
+   "Body_37565102": {
+    "properties": {
+     "content": {
+      "type": "string",
+      "minLength": 1,
+      "examples": [
+       "Buy milk"
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Pick up two liters of whole milk."
+      ]
+     },
+     "project_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "section_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "6fFPHV272WWh3gpW"
+      ]
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "6XGgmFVcrG5RRjVr"
+      ]
+     },
+     "order": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 2147483647.0,
+        "minimum": -2147483648.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       12
+      ]
+     },
+     "labels": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       [
+        "errands",
+        "shopping"
+       ]
+      ]
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 4.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       2
+      ]
+     },
+     "assignee_id": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       123456789
+      ]
+     },
+     "due_string": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "tomorrow at 12:00"
+      ]
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "2025-02-12"
+      ]
+     },
+     "due_datetime": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "2025-02-12T12:00:00Z"
+      ]
+     },
+     "due_lang": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "en"
+      ]
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       30
+      ]
+     },
+     "duration_unit": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "minute",
+         "day"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "minute"
+      ]
+     },
+     "deadline_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date",
+      "examples": [
+       "2025-02-12"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "content"
+    ]
+   },
+   "Body_382a1224": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "examples": [
+       "Groceries"
+      ]
+     },
+     "project_id": {
+      "type": "string",
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Tasks for the launch plan"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "project_id"
+    ]
+   },
+   "Body_506cc6f6": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Vacation Planning"
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Tasks for planning the trip."
+      ]
+     },
+     "color": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/APIColorID"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "charcoal"
+      ]
+     },
+     "icon": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "briefcase",
+         "folder",
+         "diagram",
+         "headset",
+         "microphone",
+         "flag",
+         "bullseye",
+         "house",
+         "heart",
+         "airplane",
+         "gift",
+         "pin",
+         "school_cap",
+         "lightbulb",
+         "star",
+         "command_prompt",
+         "laptop",
+         "envelope",
+         "calendar",
+         "person",
+         "sofa",
+         "cup_and_heat_waves",
+         "paintpalette",
+         "broom",
+         "sun_max",
+         "moon",
+         "beach_umbrella",
+         "pizza",
+         "checkmark_line_3",
+         "basketball",
+         "face_smiling",
+         "dog",
+         "dollarsign",
+         "smartphone",
+         "person_2",
+         "chart_line_uptrend_xyaxis_in_square",
+         "laboratory_flask",
+         "telescope",
+         "book",
+         "document",
+         "sparkles",
+         "video",
+         "paintbrush",
+         "puzzlepiece_extension",
+         "clock",
+         "pills",
+         "birthday_cake",
+         "stethoscope",
+         "apple"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "lightbulb"
+      ]
+     },
+     "is_favorite": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       true
+      ]
+     },
+     "view_style": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProjectViewStyleV1"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "board"
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "default_order_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "is_collapsed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       false
+      ]
+     },
+     "folder_id": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "Body_5c9543c2": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1,
+      "examples": [
+       "Priority"
+      ]
+     },
+     "color": {
+      "$ref": "#/components/schemas/APIColorID",
+      "default": "charcoal",
+      "examples": [
+       "berry_red"
+      ]
+     },
+     "is_favorite": {
+      "type": "boolean",
+      "default": false,
+      "examples": [
+       false
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ]
+   },
+   "Body_829067ab": {
+    "properties": {
+     "content": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Buy milk"
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Pick up two liters of whole milk."
+      ]
+     },
+     "labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "examples": [
+       [
+        "errands",
+        "shopping"
+       ]
+      ]
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 4.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       2
+      ]
+     },
+     "due_string": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "tomorrow at 12:00"
+      ]
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "2025-02-12"
+      ]
+     },
+     "due_datetime": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "2025-02-12T12:00:00Z"
+      ]
+     },
+     "due_lang": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "en"
+      ]
+     },
+     "assignee_id": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       123456789
+      ]
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       30
+      ]
+     },
+     "duration_unit": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "minute",
+         "day"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "minute"
+      ]
+     },
+     "deadline_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date",
+      "examples": [
+       "2025-02-12"
+      ]
+     },
+     "child_order": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": -2147483648.0,
+      "examples": [
+       12
+      ]
+     },
+     "is_collapsed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       false
+      ]
+     },
+     "day_order": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": -2147483648.0,
+      "examples": [
+       3
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "Body_a6fc41d4": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Groceries"
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "is_collapsed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       true
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Tasks for the launch plan"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "Body_c4d12ac8": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "examples": [
+       "Vacation Planning"
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Tasks for planning the trip."
+      ]
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "color": {
+      "$ref": "#/components/schemas/APIColorID",
+      "default": "charcoal"
+     },
+     "icon": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "briefcase",
+         "folder",
+         "diagram",
+         "headset",
+         "microphone",
+         "flag",
+         "bullseye",
+         "house",
+         "heart",
+         "airplane",
+         "gift",
+         "pin",
+         "school_cap",
+         "lightbulb",
+         "star",
+         "command_prompt",
+         "laptop",
+         "envelope",
+         "calendar",
+         "person",
+         "sofa",
+         "cup_and_heat_waves",
+         "paintpalette",
+         "broom",
+         "sun_max",
+         "moon",
+         "beach_umbrella",
+         "pizza",
+         "checkmark_line_3",
+         "basketball",
+         "face_smiling",
+         "dog",
+         "dollarsign",
+         "smartphone",
+         "person_2",
+         "chart_line_uptrend_xyaxis_in_square",
+         "laboratory_flask",
+         "telescope",
+         "book",
+         "document",
+         "sparkles",
+         "video",
+         "paintbrush",
+         "puzzlepiece_extension",
+         "clock",
+         "pills",
+         "birthday_cake",
+         "stethoscope",
+         "apple"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "lightbulb"
+      ]
+     },
+     "is_favorite": {
+      "type": "boolean",
+      "default": false,
+      "examples": [
+       false
+      ]
+     },
+     "view_style": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProjectViewStyleV1"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "list"
+      ]
+     },
+     "workspace_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       123456
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "default_order_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ]
+   },
+   "ItemAttribution": {
+    "additionalProperties": {
+     "$ref": "#/components/schemas/AttributionEntry"
+    },
+    "propertyNames": {
+     "enum": [
+      "created",
+      "assigned",
+      "completed"
+     ]
+    },
+    "type": "object"
+   },
+   "ItemSyncView": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "examples": [
+       "1234567"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "examples": [
+       "6XGgmFVcrG5RRjVr"
+      ]
+     },
+     "project_id": {
+      "type": "string",
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "section_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "6fFPHV272WWh3gpW"
+      ]
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "6XGgmFVcrG5RRjVr"
+      ]
+     },
+     "added_by_uid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "1234567"
+      ]
+     },
+     "assigned_by_uid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "1234567"
+      ]
+     },
+     "responsible_uid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "1234567"
+      ]
+     },
+     "labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "examples": [
+       [
+        "priority"
+       ]
+      ]
+     },
+     "deadline": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       {
+        "date": "2025-02-12",
+        "lang": "en"
+       }
+      ]
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "integer"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       {
+        "amount": 30,
+        "unit": "minute"
+       }
+      ]
+     },
+     "is_collapsed": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "checked": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_deleted": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "added_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-15T10:30:00Z"
+      ]
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-16T10:30:00Z"
+      ]
+     },
+     "completed_by_uid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "1234567"
+      ]
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-17T10:30:00Z"
+      ]
+     },
+     "due": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       {
+        "date": "2025-02-12",
+        "is_recurring": false,
+        "lang": "en",
+        "string": "tomorrow"
+       }
+      ]
+     },
+     "priority": {
+      "type": "integer",
+      "examples": [
+       1
+      ]
+     },
+     "child_order": {
+      "type": "integer",
+      "examples": [
+       1
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a1V"
+      ]
+     },
+     "content": {
+      "type": "string",
+      "examples": [
+       "Buy milk"
+      ]
+     },
+     "description": {
+      "type": "string",
+      "examples": [
+       "Pick up organic milk"
+      ]
+     },
+     "note_count": {
+      "type": "integer",
+      "examples": [
+       0
+      ],
+      "description": "**Deprecated**: only returns 0 and is marked for removal."
+     },
+     "day_order": {
+      "type": "integer",
+      "examples": [
+       1
+      ]
+     },
+     "completed_count": {
+      "type": "integer",
+      "examples": [
+       3
+      ]
+     },
+     "postponed_count": {
+      "type": "integer",
+      "examples": [
+       1
+      ]
+     },
+     "attribution": {
+      "$ref": "#/components/schemas/ItemAttribution"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "id",
+     "project_id",
+     "section_id",
+     "parent_id",
+     "added_by_uid",
+     "assigned_by_uid",
+     "responsible_uid",
+     "labels",
+     "deadline",
+     "duration",
+     "is_collapsed",
+     "checked",
+     "is_deleted",
+     "added_at",
+     "completed_at",
+     "completed_by_uid",
+     "updated_at",
+     "due",
+     "priority",
+     "child_order",
+     "order_key",
+     "content",
+     "description",
+     "note_count",
+     "day_order",
+     "completed_count",
+     "postponed_count",
+     "attribution"
+    ]
+   },
+   "LabelOrderKeyRestView": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "examples": [
+       "2147509004"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "examples": [
+       "Priority"
+      ]
+     },
+     "color": {
+      "type": "string",
+      "examples": [
+       "berry_red"
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "is_favorite": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "color",
+     "order_key",
+     "is_favorite"
+    ]
+   },
+   "PaginatedList_AnyProjectOrderKeyViewResponse_": {
+    "properties": {
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/AnyProjectOrderKeyViewResponse"
+      },
+      "type": "array"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "14540000435w8hj8pXXwPQJJch.X9DBH8ya2Xenok55"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "results",
+     "next_cursor"
+    ]
+   },
+   "PaginatedList_ItemSyncView_": {
+    "properties": {
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/ItemSyncView"
+      },
+      "type": "array"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "14540000435w8hj8pXXwPQJJch.X9DBH8ya2Xenok55"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "results",
+     "next_cursor"
+    ]
+   },
+   "PaginatedList_LabelOrderKeyRestView_": {
+    "properties": {
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/LabelOrderKeyRestView"
+      },
+      "type": "array"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "14540000435w8hj8pXXwPQJJch.X9DBH8ya2Xenok55"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "results",
+     "next_cursor"
+    ]
+   },
+   "PaginatedList_SectionOrderKeyView_": {
+    "properties": {
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/SectionOrderKeyView"
+      },
+      "type": "array"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "14540000435w8hj8pXXwPQJJch.X9DBH8ya2Xenok55"
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "results",
+     "next_cursor"
+    ]
+   },
+   "PersonalProjectOrderKeyView": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "can_assign_tasks": {
+      "type": "boolean",
+      "examples": [
+       true
+      ]
+     },
+     "can_comment": {
+      "type": "boolean",
+      "examples": [
+       true
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "is_collapsed": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "color": {
+      "type": "string",
+      "examples": [
+       "charcoal"
+      ]
+     },
+     "icon": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "lightbulb"
+      ]
+     },
+     "creator_uid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "1234567"
+      ]
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-15T10:30:00Z"
+      ]
+     },
+     "is_archived": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_deleted": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_favorite": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_frozen": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "name": {
+      "type": "string",
+      "examples": [
+       "Inbox"
+      ]
+     },
+     "is_shared": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-16T10:30:00Z"
+      ]
+     },
+     "view_style": {
+      "type": "string",
+      "examples": [
+       "list"
+      ]
+     },
+     "default_order_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a1V"
+      ]
+     },
+     "description": {
+      "type": "string",
+      "examples": [
+       "Tasks for the launch plan"
+      ]
+     },
+     "public_key": {
+      "type": "string",
+      "examples": [
+       "550e8400-e29b-41d4-a716-446655440000"
+      ]
+     },
+     "access": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProjectAccessView"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       null
+      ]
+     },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "READ_WRITE"
+      ]
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "inbox_project": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "can_assign_tasks",
+     "can_comment",
+     "order_key",
+     "is_collapsed",
+     "color",
+     "creator_uid",
+     "created_at",
+     "is_archived",
+     "is_deleted",
+     "is_favorite",
+     "is_frozen",
+     "name",
+     "is_shared",
+     "updated_at",
+     "view_style",
+     "default_order_key",
+     "description",
+     "public_key",
+     "access",
+     "role",
+     "parent_id",
+     "inbox_project"
+    ]
+   },
+   "ProjectAccessView": {
+    "properties": {
+     "visibility": {
+      "$ref": "#/components/schemas/ProjectVisibility",
+      "examples": [
+       "public"
+      ]
+     },
+     "configuration": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RestrictedProjectConfiguration"
+       },
+       {
+        "$ref": "#/components/schemas/TeamProjectConfiguration"
+       },
+       {
+        "$ref": "#/components/schemas/PublicProjectConfiguration"
+       }
+      ],
+      "examples": [
+       {}
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "visibility",
+     "configuration"
+    ]
+   },
+   "ProjectStatus": {
+    "type": "string",
+    "enum": [
+     "PLANNED",
+     "IN_PROGRESS",
+     "PAUSED",
+     "COMPLETED",
+     "CANCELED"
+    ]
+   },
+   "ProjectViewStyleV1": {
+    "type": "string",
+    "enum": [
+     "list",
+     "board",
+     "calendar",
+     "table"
+    ]
+   },
+   "ProjectVisibility": {
+    "type": "string",
+    "enum": [
+     "restricted",
+     "team",
+     "public"
+    ]
+   },
+   "PublicProjectConfiguration": {
+    "properties": {
+     "hide_collaborator_details": {
+      "type": "boolean",
+      "examples": [
+       true
+      ]
+     },
+     "disable_duplication": {
+      "type": "boolean",
+      "examples": [
+       true
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "hide_collaborator_details",
+     "disable_duplication"
+    ]
+   },
+   "RestrictedProjectConfiguration": {
+    "properties": {},
+    "type": "object"
+   },
+   "SectionOrderKeyView": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "examples": [
+       "6fFPHV272WWh3gpW"
+      ]
+     },
+     "user_id": {
+      "type": "string",
+      "examples": [
+       "1234567"
+      ]
+     },
+     "project_id": {
+      "type": "string",
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "added_at": {
+      "type": "string",
+      "format": "date-time",
+      "examples": [
+       "2025-01-15T10:30:00Z"
+      ]
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-16T10:30:00Z"
+      ]
+     },
+     "archived_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-17T10:30:00Z"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "examples": [
+       "Groceries"
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "Tasks for the launch plan"
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a1V"
+      ]
+     },
+     "is_collapsed": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_archived": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_deleted": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "user_id",
+     "project_id",
+     "added_at",
+     "updated_at",
+     "archived_at",
+     "name",
+     "description",
+     "order_key",
+     "is_collapsed",
+     "is_archived",
+     "is_deleted"
+    ]
+   },
+   "TeamProjectConfiguration": {
+    "properties": {},
+    "type": "object"
+   },
+   "WorkspaceProjectOrderKeyView": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "examples": [
+       "6XGgm6PHrGgMpCFX"
+      ]
+     },
+     "can_assign_tasks": {
+      "type": "boolean",
+      "examples": [
+       true
+      ]
+     },
+     "can_comment": {
+      "type": "boolean",
+      "examples": [
+       true
+      ]
+     },
+     "order_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a0"
+      ]
+     },
+     "is_collapsed": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "color": {
+      "type": "string",
+      "examples": [
+       "charcoal"
+      ]
+     },
+     "icon": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "lightbulb"
+      ]
+     },
+     "creator_uid": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "1234567"
+      ]
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-15T10:30:00Z"
+      ]
+     },
+     "is_archived": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_deleted": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_favorite": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_frozen": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "name": {
+      "type": "string",
+      "examples": [
+       "Inbox"
+      ]
+     },
+     "is_shared": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "format": "date-time",
+      "examples": [
+       "2025-01-16T10:30:00Z"
+      ]
+     },
+     "view_style": {
+      "type": "string",
+      "examples": [
+       "list"
+      ]
+     },
+     "default_order_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "a1V"
+      ]
+     },
+     "description": {
+      "type": "string",
+      "examples": [
+       "Tasks for the launch plan"
+      ]
+     },
+     "public_key": {
+      "type": "string",
+      "examples": [
+       "550e8400-e29b-41d4-a716-446655440000"
+      ]
+     },
+     "access": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProjectAccessView"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       null
+      ]
+     },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "READ_WRITE"
+      ]
+     },
+     "collaborator_role_default": {
+      "type": "string",
+      "examples": [
+       "READ_WRITE"
+      ]
+     },
+     "folder_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       "1234"
+      ]
+     },
+     "is_invite_only": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "examples": [
+       false
+      ]
+     },
+     "is_link_sharing_enabled": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "status": {
+      "$ref": "#/components/schemas/ProjectStatus",
+      "examples": [
+       "in_progress"
+      ]
+     },
+     "workspace_id": {
+      "type": "string",
+      "examples": [
+       "123456"
+      ]
+     },
+     "is_pending_default_collaborator_invites": {
+      "type": "boolean",
+      "examples": [
+       false
+      ]
+     },
+     "is_project_insights_enabled": {
+      "type": "boolean",
+      "examples": [
+       true
+      ]
+     },
+     "parent_id": {
+      "type": "null"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "can_assign_tasks",
+     "can_comment",
+     "order_key",
+     "is_collapsed",
+     "color",
+     "creator_uid",
+     "created_at",
+     "is_archived",
+     "is_deleted",
+     "is_favorite",
+     "is_frozen",
+     "name",
+     "is_shared",
+     "updated_at",
+     "view_style",
+     "default_order_key",
+     "description",
+     "public_key",
+     "access",
+     "role",
+     "collaborator_role_default",
+     "folder_id",
+     "is_invite_only",
+     "is_link_sharing_enabled",
+     "status",
+     "workspace_id",
+     "is_pending_default_collaborator_invites",
+     "is_project_insights_enabled"
+    ]
+   }
+  }
+ }
+}

@@ -2,6 +2,7 @@ package org.baylist.util.convert;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.MapperBuilder;
 import tools.jackson.databind.json.JsonMapper;
@@ -118,6 +119,8 @@ public class ToJson {
                 .addSerializer(OffsetDateTime.class, new OffsetDateTimeSerializer());
 
         return builder
+                // новое поле в чужом ответе не должно ломать весь ответ
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(NON_EMPTY))
                 .addModule(dateTimeModule);
     }
